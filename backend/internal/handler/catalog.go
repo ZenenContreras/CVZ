@@ -1,0 +1,112 @@
+package handler
+
+import (
+	"encoding/json"
+	"errors"
+	"log"
+	"net/http"
+	"strconv"
+
+	"github.com/ZenenContreras/CVZ/backend/internal/model"
+	"github.com/ZenenContreras/CVZ/backend/internal/service"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type Catalog struct {
+	svc *service.Catalog
+}
+
+func NewCatalog(svc *service.Catalog) *Catalog {
+	return &Catalog{svc: svc}
+}
+
+func (h *Catalog) Register(mux *http.ServeMux) {
+	mux.HandleFunc("GET /api/categories", h.listCategories)
+	mux.HandleFunc("GET /api/categories/{slug}", h.getCategory)
+	mux.HandleFunc("GET /api/products", h.listProducts)
+	mux.HandleFunc("GET /api/products/{slug}", h.getProduct)
+}
+
+func (h *Catalog) listCategories(w http.ResponseWriter, r *http.Request) {
+	cats, err := h.svc.Categories(r.Context())
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cats)
+}
+
+func (h *Catalog) getCategory(w http.ResponseWriter, r *http.Request) {
+	cat, err := h.svc.Category(r.Context(), r.PathValue("slug"))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, cat)
+}
+
+func (h *Catalog) listProducts(w http.ResponseWriter, r *http.Request) {
+	page, err := h.svc.Products(
+		r.Context(),
+		r.URL.Query().Get("category"),
+		queryInt(r, "page", 1),
+		queryInt(r, "page_size", 24),
+	)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (h *Catalog) getProduct(w http.ResponseWriter, r *http.Request) {
+	product, err := h.svc.Product(r.Context(), r.PathValue("slug"))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, product)
+}
+
+func Health(pool *pgxpool.Pool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := pool.Ping(r.Context()); err != nil {
+			writeError(w, http.StatusServiceUnavailable, "database unavailable")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	}
+}
+
+func queryInt(r *http.Request, key string, fallback int) int {
+	raw := r.URL.Query().Get(key)
+	if raw == "" {
+		return fallback
+	}
+	n, err := strconv.Atoi(raw)
+	if err != nil {
+		return fallback
+	}
+	return n
+}
+
+func fail(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, model.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeError(w, http.StatusInternalServerError, "internal error")
+}
+
+func writeError(w http.ResponseWriter, status int, msg string) {
+	writeJSON(w, status, map[string]string{"error": msg})
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(v); err != nil {
+		log.Printf("write json: %v", err)
+	}
+}

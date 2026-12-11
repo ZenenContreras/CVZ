@@ -1,0 +1,133 @@
+package service
+
+import (
+	"context"
+	"sort"
+
+	"github.com/ZenenContreras/CVZ/backend/internal/model"
+)
+
+type CatalogStore interface {
+	ListCategories(ctx context.Context) ([]model.Category, error)
+	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
+	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
+	ListProducts(ctx context.Context, categorySlug string, limit, offset int) ([]model.Product, int, error)
+	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
+}
+
+type Catalog struct {
+	store CatalogStore
+}
+
+func NewCatalog(store CatalogStore) *Catalog {
+	return &Catalog{store: store}
+}
+
+func (s *Catalog) Categories(ctx context.Context) ([]model.Category, error) {
+	flat, err := s.store.ListCategories(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return buildTree(flat), nil
+}
+
+func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, error) {
+	cat, err := s.store.CategoryBySlug(ctx, slug)
+	if err != nil {
+		return model.Category{}, err
+	}
+	kids, err := s.store.ChildCategories(ctx, cat.ID)
+	if err != nil {
+		return model.Category{}, err
+	}
+	if kids == nil {
+		kids = []model.Category{}
+	}
+	cat.Children = kids
+	return cat, nil
+}
+
+func (s *Catalog) Products(ctx context.Context, categorySlug string, page, pageSize int) (model.ProductPage, error) {
+	page, pageSize = normalizePage(page, pageSize)
+	items, total, err := s.store.ListProducts(ctx, categorySlug, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return model.ProductPage{}, err
+	}
+	if items == nil {
+		items = []model.Product{}
+	}
+	return model.ProductPage{Items: items, Total: total, Page: page, PageSize: pageSize}, nil
+}
+
+func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, error) {
+	return s.store.ProductBySlug(ctx, slug)
+}
+
+func normalizePage(page, pageSize int) (int, int) {
+	if page < 1 {
+		page = 1
+	}
+	if page > 10000 {
+		page = 10000
+	}
+	if pageSize < 1 {
+		pageSize = 24
+	}
+	if pageSize > 100 {
+		pageSize = 100
+	}
+	return page, pageSize
+}
+
+type treeNode struct {
+	cat      model.Category
+	children []*treeNode
+}
+
+func buildTree(flat []model.Category) []model.Category {
+	nodes := make(map[int64]*treeNode, len(flat))
+	for i := range flat {
+		c := flat[i]
+		c.Children = []model.Category{}
+		nodes[c.ID] = &treeNode{cat: c}
+	}
+
+	roots := make([]*treeNode, 0)
+	for _, n := range nodes {
+		if n.cat.ParentID == nil {
+			roots = append(roots, n)
+			continue
+		}
+		parent, ok := nodes[*n.cat.ParentID]
+		if !ok {
+			continue
+		}
+		parent.children = append(parent.children, n)
+	}
+
+	sortTree(roots)
+	out := make([]model.Category, len(roots))
+	for i, n := range roots {
+		out[i] = toCategory(n)
+	}
+	return out
+}
+
+func sortTree(nodes []*treeNode) {
+	sort.Slice(nodes, func(i, j int) bool {
+		if nodes[i].cat.Position != nodes[j].cat.Position {
+			return nodes[i].cat.Position < nodes[j].cat.Position
+		}
+		return nodes[i].cat.ID < nodes[j].cat.ID
+	})
+}
+
+func toCategory(n *treeNode) model.Category {
+	sortTree(n.children)
+	c := n.cat
+	c.Children = make([]model.Category, len(n.children))
+	for i, child := range n.children {
+		c.Children[i] = toCategory(child)
+	}
+	return c
+}
