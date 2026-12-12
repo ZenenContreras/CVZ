@@ -47,7 +47,7 @@ async function SubcategoryAdmin({
           <CountedField label="Nueva subcategoría" name="name" max={120} required />
           <label className="block">
             <span className="text-sm">Categoría</span>
-            <select name="parent_id" required defaultValue="" className="mt-1 block h-10 rounded border border-stone-300 px-3">
+            <select name="parent_id" required defaultValue="" className="admin-select mt-1 block h-10 rounded border border-stone-300 px-3">
               <option value="" disabled>
                 Elige una
               </option>
@@ -85,7 +85,7 @@ async function SubcategoryAdmin({
                       name="parent_id"
                       required
                       defaultValue={category.parent_id}
-                      className="mt-1 block h-10 rounded border border-stone-300 px-3"
+                      className="admin-select mt-1 block h-10 rounded border border-stone-300 px-3"
                     >
                       {roots.map((root) => (
                         <option key={root.id} value={root.id}>

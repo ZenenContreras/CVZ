@@ -1,0 +1,144 @@
+"use client";
+
+import { useActionState, useRef, useState } from "react";
+import { createVariant, deleteVariant, updateVariant } from "@/lib/admin";
+import type { FormState } from "@/lib/form-state";
+import type { ProductVariant } from "@/lib/api";
+
+export function VariantManager({
+  productID,
+  variants,
+}: {
+  productID: number;
+  variants: ProductVariant[];
+}) {
+  const [createState, createAction, creating] = useActionState(createVariant, { error: "" } as FormState);
+  const [updateState, updateAction, updating] = useActionState(updateVariant, { error: "" } as FormState);
+  const [deleteState, deleteAction, deleting] = useActionState(deleteVariant, { error: "" } as FormState);
+  const [preview, setPreview] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <div className="mt-10 max-w-xl space-y-4 border-t border-stone-200 pt-8">
+      <h2 className="text-lg font-semibold">Variaciones</h2>
+      <p className="text-sm text-stone-600">
+        Mismo producto, otra opción (color, talla, etc.). El precio y el mínimo son los del producto.
+      </p>
+      {variants.length === 0 ? (
+        <p className="text-sm text-stone-600">Todavía no hay variaciones.</p>
+      ) : (
+        <ul className="space-y-3">
+          {variants.map((variant) => (
+            <li key={variant.id} className="rounded border border-stone-200 bg-white p-3">
+              <div className="flex flex-wrap items-start gap-3">
+                {variant.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
+                  <img src={variant.image} alt="" className="size-12 shrink-0 object-cover" />
+                ) : (
+                  <span className="flex size-12 shrink-0 items-center justify-center bg-stone-100 text-xs text-stone-500">
+                    Sin foto
+                  </span>
+                )}
+                <form action={updateAction} className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+                  <input type="hidden" name="product_id" value={productID} />
+                  <input type="hidden" name="variant_id" value={variant.id} />
+                  <label className="block min-w-[10rem] flex-1">
+                    <span className="text-sm">Nombre</span>
+                    <input
+                      name="name"
+                      maxLength={40}
+                      required
+                      defaultValue={variant.name}
+                      className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={updating}
+                    className="h-10 rounded border border-stone-300 px-4 text-sm disabled:opacity-60"
+                  >
+                    Guardar
+                  </button>
+                </form>
+                <form action={deleteAction} className="pt-6">
+                  <input type="hidden" name="product_id" value={productID} />
+                  <input type="hidden" name="variant_id" value={variant.id} />
+                  <button
+                    type="submit"
+                    disabled={deleting}
+                    className="h-10 px-2 text-sm text-red-800 hover:underline disabled:opacity-60"
+                  >
+                    Quitar
+                  </button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {updateState.error ? (
+        <p role="alert" className="text-sm text-red-800">
+          {updateState.error}
+        </p>
+      ) : null}
+      {deleteState.error ? (
+        <p role="alert" className="text-sm text-red-800">
+          {deleteState.error}
+        </p>
+      ) : null}
+      <form action={createAction} className="space-y-4 rounded border border-stone-200 bg-white p-4">
+        <input type="hidden" name="product_id" value={productID} />
+        <label className="block">
+          <span className="text-sm">Variación</span>
+          <input
+            name="name"
+            maxLength={40}
+            required
+            className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
+            placeholder="Rojo"
+          />
+        </label>
+        <div className="space-y-2">
+          <span className="text-sm">Foto</span>
+          {preview ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local preview
+            <img src={preview} alt="" className="size-24 object-cover" />
+          ) : null}
+          <input
+            ref={fileRef}
+            name="image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="sr-only"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              setPreview(URL.createObjectURL(file));
+            }}
+          />
+          <div>
+            <button
+              type="button"
+              className="rounded border border-stone-300 px-4 py-2 text-sm"
+              onClick={() => fileRef.current?.click()}
+            >
+              {preview ? "Cambiar imagen" : "Agregar imagen"}
+            </button>
+          </div>
+        </div>
+        {createState.error ? (
+          <p role="alert" className="text-sm text-red-800">
+            {createState.error}
+          </p>
+        ) : null}
+        <button
+          type="submit"
+          disabled={creating}
+          className="rounded bg-stone-900 px-4 py-2 text-sm text-white disabled:opacity-60"
+        >
+          {creating ? "Guardando…" : "Agregar variación"}
+        </button>
+      </form>
+    </div>
+  );
+}

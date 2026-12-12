@@ -6,6 +6,8 @@ import { useCart, type CartLine } from "@/components/cart/CartProvider";
 import { BackLink } from "@/components/catalog/BackButton";
 import {
   formatCOP,
+  lineLabel,
+  nextTierHint,
   orderMessage,
   orderTotal,
   referenceComplete,
@@ -69,16 +71,30 @@ export function Pedido() {
       <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
       <div className="mt-8 space-y-8 border-t border-line">
         {groups.map((group) => {
-          const shared = group.lines.length > 1 && group.code !== "";
+          const shared = group.lines.length > 1;
+          const sample = group.lines[0];
+          const groupHint = shared
+            ? nextTierHint({
+                qty: group.qty,
+                price: sample.price,
+                price_6: sample.price_6,
+                price_12: sample.price_12,
+              })
+            : null;
           return (
             <section key={group.key} className="border-b border-line pb-6">
               {shared ? (
                 <div className="pt-5">
-                  <p className="font-medium">Referencia {group.code}</p>
-                  <p className={`mt-1 text-sm ${group.qty < group.min ? "text-sold" : ""}`}>
+                  {group.code ? <p className="font-medium">Referencia {group.code}</p> : null}
+                  <p className={`text-sm ${group.code ? "mt-1" : ""} ${group.qty < group.min ? "text-sold" : ""}`}>
                     Llevas {group.qty} de {group.min}
                     {group.qty < group.min ? ` · Faltan ${group.min - group.qty}` : ""}
                   </p>
+                  {groupHint ? (
+                    <p className="mt-1 text-sm">
+                      Agrega {groupHint.more} más para que te quede en {formatCOP(groupHint.price)}
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
               <ul>
@@ -86,10 +102,12 @@ export function Pedido() {
                   const cartLine = line as CartLine;
                   return (
                     <LineRow
-                      key={cartLine.id}
+                      key={`${cartLine.id}-${cartLine.variant_id ?? 0}`}
                       line={cartLine}
+                      groupQty={group.qty}
                       floor={shared ? 1 : cartLine.min_qty && cartLine.min_qty > 0 ? cartLine.min_qty : 1}
                       showMin={!shared && (cartLine.min_qty ?? 1) > 1}
+                      showHint={!shared}
                       onQty={setQty}
                       onRemove={remove}
                     />
@@ -246,19 +264,25 @@ export function Pedido() {
 
 function LineRow({
   line,
+  groupQty,
   floor,
   showMin,
+  showHint,
   onQty,
   onRemove,
 }: {
   line: CartLine;
+  groupQty: number;
   floor: number;
   showMin: boolean;
-  onQty: (id: number, qty: number) => void;
-  onRemove: (id: number) => void;
+  showHint: boolean;
+  onQty: (id: number, qty: number, variantId?: number) => void;
+  onRemove: (id: number, variantId?: number) => void;
 }) {
-  const unit = unitPrice(line);
+  const unit = unitPrice(line, groupQty);
   const discounted = unit < line.price;
+  const hint = showHint ? nextTierHint({ ...line, qty: groupQty }) : null;
+  const variantId = line.variant_id ?? 0;
   return (
     <li className="py-5">
       <div className="flex gap-4">
@@ -269,8 +293,7 @@ function LineRow({
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-4">
             <Link href={`/p/${line.slug}`} className="font-medium hover:underline">
-              {line.name}
-              {line.variant ? ` · ${line.variant}` : ""}
+              {lineLabel(line)}
             </Link>
             <p className="shrink-0 tabular-nums">{formatCOP(unit * line.qty)}</p>
           </div>
@@ -283,6 +306,11 @@ function LineRow({
             ) : (
               formatCOP(line.price)
             )}
+            {hint ? (
+              <span className="mt-1 block text-sm">
+                Agrega {hint.more} más para que te quede en {formatCOP(hint.price)}
+              </span>
+            ) : null}
           </p>
           {showMin ? <p className="mt-1 text-sm">Mínimo {line.min_qty} unidades</p> : null}
           <div className="mt-4 flex items-center">
@@ -292,7 +320,7 @@ function LineRow({
                 className="h-11 w-11 text-lg"
                 aria-label={`Quitar uno de ${line.name}`}
                 disabled={line.qty <= floor}
-                onClick={() => onQty(line.id, line.qty - 1)}
+                onClick={() => onQty(line.id, line.qty - 1, variantId)}
               >
                 −
               </button>
@@ -301,12 +329,16 @@ function LineRow({
                 type="button"
                 className="h-11 w-11 text-lg"
                 aria-label={`Sumar uno de ${line.name}`}
-                onClick={() => onQty(line.id, line.qty + 1)}
+                onClick={() => onQty(line.id, line.qty + 1, variantId)}
               >
                 +
               </button>
             </div>
-            <button type="button" className="ml-auto h-11 px-3 text-sm" onClick={() => onRemove(line.id)}>
+            <button
+              type="button"
+              className="ml-auto h-11 px-3 text-sm"
+              onClick={() => onRemove(line.id, variantId)}
+            >
               Quitar
             </button>
           </div>

@@ -41,37 +41,46 @@ export function formatCOP(price: number) {
   }).format(price);
 }
 
-export function unitPrice(line: {
-  price: number;
-  qty: number;
-  price_6?: number | null;
-  price_12?: number | null;
-}) {
-  if (line.qty >= 12 && line.price_12 != null) return line.price_12;
-  if (line.qty >= 6 && line.price_6 != null) return line.price_6;
+export function lineLabel(line: { name: string; code?: string; variant?: string }) {
+  return [line.code?.trim(), line.name, line.variant?.trim()].filter(Boolean).join(" · ");
+}
+
+export function pricingQty(line: OrderLine, lines: OrderLine[]) {
+  const code = (line.code ?? "").trim().toLowerCase();
+  if (code) {
+    return lines
+      .filter((item) => (item.code ?? "").trim().toLowerCase() === code)
+      .reduce((sum, item) => sum + item.qty, 0);
+  }
+  if (line.id != null) {
+    return lines.filter((item) => item.id === line.id).reduce((sum, item) => sum + item.qty, 0);
+  }
+  return line.qty;
+}
+
+export function unitPrice(
+  line: {
+    price: number;
+    qty: number;
+    price_6?: number | null;
+    price_12?: number | null;
+  },
+  qty = line.qty,
+) {
+  if (qty >= 12 && line.price_12 != null) return line.price_12;
+  if (qty >= 6 && line.price_6 != null) return line.price_6;
   return line.price;
 }
 
 export function orderTotal(lines: OrderLine[]) {
-  return lines.reduce((sum, line) => sum + unitPrice(line) * line.qty, 0);
+  return lines.reduce((sum, line) => sum + unitPrice(line, pricingQty(line, lines)) * line.qty, 0);
 }
 
 export function referenceGroups(lines: OrderLine[]): ReferenceGroup[] {
   const groups = new Map<string, ReferenceGroup>();
-  const solo: ReferenceGroup[] = [];
   for (const line of lines) {
     const code = (line.code ?? "").trim();
-    if (!code) {
-      solo.push({
-        key: `id:${line.name}:${solo.length}`,
-        code: "",
-        min: line.min_qty && line.min_qty > 0 ? line.min_qty : 1,
-        qty: line.qty,
-        lines: [line],
-      });
-      continue;
-    }
-    const key = code.toLowerCase();
+    const key = code ? `c:${code.toLowerCase()}` : `p:${line.id ?? line.name}`;
     const current = groups.get(key);
     if (!current) {
       groups.set(key, {
@@ -94,7 +103,22 @@ export function referenceGroups(lines: OrderLine[]): ReferenceGroup[] {
       ...group,
       key: `solo:${group.key}`,
     }));
-  return [...shared, ...singles, ...solo];
+  return [...shared, ...singles];
+}
+
+export function nextTierHint(line: {
+  qty: number;
+  price: number;
+  price_6?: number | null;
+  price_12?: number | null;
+}) {
+  if (line.price_6 != null && line.qty < 6 && line.price_6 < line.price) {
+    return { more: 6 - line.qty, price: line.price_6 };
+  }
+  if (line.price_12 != null && line.qty < 12 && line.price_12 < unitPrice(line, line.qty)) {
+    return { more: 12 - line.qty, price: line.price_12 };
+  }
+  return null;
 }
 
 export function referenceComplete(lines: OrderLine[]) {
@@ -116,9 +140,8 @@ export function orderMessage(input: {
     ...head,
     "",
     ...lines.map((line) => {
-      const unit = unitPrice(line);
-      const label = line.variant ? `${line.name} (${line.variant})` : line.name;
-      return `${label} x${line.qty} — ${formatCOP(unit * line.qty)}`;
+      const unit = unitPrice(line, pricingQty(line, lines));
+      return `${lineLabel(line)} x${line.qty} — ${formatCOP(unit * line.qty)}`;
     }),
     "",
     `Total: ${formatCOP(orderTotal(lines))}`,

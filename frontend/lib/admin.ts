@@ -76,7 +76,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     active: checked(formData, "active"),
     category_id: subcategoryID ?? rootID,
     code: String(formData.get("code") ?? ""),
-    variant: String(formData.get("variant") ?? ""),
+    variant_label: String(formData.get("variant_label") ?? ""),
   };
   const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
   const res = await adminSend(path, id > 0 ? "PATCH" : "POST", body);
@@ -90,6 +90,53 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     if (!img.ok) return { error: img.error };
   }
   redirect("/admin/productos");
+}
+
+export async function createVariant(_prev: FormState, formData: FormData): Promise<FormState> {
+  const productID = String(formData.get("product_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!productID || !name) {
+    return { error: "Escribe la variación." };
+  }
+  const body = new FormData();
+  body.set("name", name);
+  const file = formData.get("image");
+  if (file instanceof File && file.size > 0) {
+    body.set("image", file);
+  }
+  const img = await adminUpload(`/api/admin/products/${encodeURIComponent(productID)}/variants`, body);
+  if (!img.ok) return { error: img.error };
+  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
+}
+
+export async function updateVariant(_prev: FormState, formData: FormData): Promise<FormState> {
+  const productID = String(formData.get("product_id") ?? "");
+  const variantID = String(formData.get("variant_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!productID || !variantID || !name) {
+    return { error: "Escribe el nombre de la variación." };
+  }
+  const res = await adminSend(
+    `/api/admin/products/${encodeURIComponent(productID)}/variants/${encodeURIComponent(variantID)}`,
+    "PATCH",
+    { name },
+  );
+  if (!res.ok) return { error: res.error };
+  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
+}
+
+export async function deleteVariant(_prev: FormState, formData: FormData): Promise<FormState> {
+  const productID = String(formData.get("product_id") ?? "");
+  const variantID = String(formData.get("variant_id") ?? "");
+  if (!productID || !variantID) {
+    return { error: "No se pudo quitar la variación." };
+  }
+  const res = await adminSend(
+    `/api/admin/products/${encodeURIComponent(productID)}/variants/${encodeURIComponent(variantID)}`,
+    "DELETE",
+  );
+  if (!res.ok) return { error: res.error };
+  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
 }
 
 function parentID(formData: FormData) {

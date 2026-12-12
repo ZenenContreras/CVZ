@@ -39,7 +39,7 @@ export function ProductFilters({
           name="categoria"
           value={categoria}
           onChange={(event) => go({ categoria: event.target.value })}
-          className="mt-1 block rounded border border-stone-300 px-3 py-2 text-base"
+          className="admin-select mt-1 block rounded border border-stone-300 px-3 py-2 text-base"
         >
           <option value="">Todas</option>
           <option value="sin">Sin categoría</option>

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/ProductForm";
+import { VariantManager } from "@/components/admin/VariantManager";
 import { saveProduct } from "@/lib/admin";
 import { getAdminProduct } from "@/lib/admin-api";
 import { getCategories } from "@/lib/api";
@@ -22,6 +23,7 @@ async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
     <section>
       <h1 className="mb-6 text-2xl font-semibold">Editar producto</h1>
       <ProductForm action={saveProduct} product={product} categories={categories} />
+      <VariantManager productID={product.id} variants={product.variants ?? []} />
       <p className="mt-6">
         <Link href="/admin/productos" className="text-sm hover:underline">
           Volver a productos

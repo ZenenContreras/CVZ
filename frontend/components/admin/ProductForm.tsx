@@ -32,11 +32,12 @@ export function ProductForm({
         <input type="hidden" name="id" value={product?.id ?? ""} />
         <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
         <CountedField
-          label="Variación"
-          name="variant"
+          label="Nombre de la variación"
+          name="variant_label"
           max={40}
-          defaultValue={product?.variant ?? ""}
+          defaultValue={product?.variant_label ?? ""}
         />
+        <p className="-mt-2 text-sm text-stone-600">Opcional. Ej.: Color, Talla, Sabor. Se usa en la ficha del producto.</p>
         <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
         <CountedField
           label="Descripción"
@@ -59,9 +60,6 @@ export function ProductForm({
             defaultValue={product?.min_qty ?? 1}
             className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
           />
-          <span className="mt-1 block text-sm text-stone-600">
-            Si hay varias variaciones con el mismo código, el mínimo es el mismo para todas.
-          </span>
         </label>
         <label className="block">
           <span className="text-sm">Categoría</span>
@@ -73,7 +71,7 @@ export function ProductForm({
               setRootID(next === "" ? "" : next);
               setSubID("");
             }}
-            className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
+            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
           >
             <option value="">Sin categoría</option>
             {categories.map((category) => (
@@ -90,7 +88,7 @@ export function ProductForm({
             value={subID}
             onChange={(event) => setSubID(event.target.value ? Number(event.target.value) : "")}
             disabled={!root || subs.length === 0}
-            className="mt-1 w-full rounded border border-stone-300 px-3 py-2 disabled:bg-stone-100"
+            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2 disabled:bg-stone-100"
           >
             <option value="">{subs.length === 0 ? "Sin subcategorías" : "Sin subcategoría"}</option>
             {subs.map((category) => (
@@ -100,17 +98,23 @@ export function ProductForm({
             ))}
           </select>
         </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="available" value="1" defaultChecked={product?.available ?? true} />
-          Disponible
+        <label className="block">
+          <span className="flex items-center gap-2">
+            <input type="checkbox" name="available" value="1" defaultChecked={product?.available ?? true} />
+            Disponible
+          </span>
+          <span className="mt-1 block text-sm text-stone-600">Si se puede pedir. Si no, el botón dice Agotado.</span>
         </label>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" name="active" value="1" defaultChecked={product?.active ?? true} />
-          Visible en el catálogo
+        <label className="block">
+          <span className="flex items-center gap-2">
+            <input type="checkbox" name="active" value="1" defaultChecked={product?.active ?? true} />
+            Visible en el catálogo
+          </span>
+          <span className="mt-1 block text-sm text-stone-600">Si aparece en la tienda. Si no, solo se ve en el admin.</span>
         </label>
         <div>
           <span className="text-sm">Foto</span>
-          <p className="mt-1 text-sm text-stone-600">Opcional. Cada variación puede tener la suya.</p>
+          <p className="mt-1 text-sm text-stone-600">Opcional.</p>
           {preview ? (
             // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
             <img src={preview} alt="" className="mt-2 size-24 object-cover" />

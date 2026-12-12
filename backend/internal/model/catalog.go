@@ -22,22 +22,28 @@ type Category struct {
 	PriceMax *int64     `json:"price_max,omitempty"`
 }
 
+type ProductVariant struct {
+	ID    int64  `json:"id"`
+	Name  string `json:"name"`
+	Image string `json:"image"`
+}
+
 type Product struct {
-	ID          int64  `json:"id"`
-	CategoryID  *int64 `json:"category_id"`
-	Name        string `json:"name"`
-	Slug        string `json:"slug"`
-	Description string `json:"description"`
-	Price       int64  `json:"price"`
-	Price6      *int64 `json:"price_6"`
-	Price12     *int64 `json:"price_12"`
-	Available   bool   `json:"available"`
-	Active      bool   `json:"active"`
-	Code        string    `json:"code"`
-	Variant     string    `json:"variant"`
-	Image       string    `json:"image"`
-	MinQty      int       `json:"min_qty"`
-	Variants    []Product `json:"variants,omitempty"`
+	ID          int64            `json:"id"`
+	CategoryID  *int64           `json:"category_id"`
+	Name        string           `json:"name"`
+	Slug        string           `json:"slug"`
+	Description string           `json:"description"`
+	Price       int64            `json:"price"`
+	Price6      *int64           `json:"price_6"`
+	Price12     *int64           `json:"price_12"`
+	Available   bool             `json:"available"`
+	Active      bool             `json:"active"`
+	Code         string           `json:"code"`
+	VariantLabel string           `json:"variant_label"`
+	Image        string           `json:"image"`
+	MinQty       int              `json:"min_qty"`
+	Variants     []ProductVariant `json:"variants,omitempty"`
 }
 
 type ProductPage struct {

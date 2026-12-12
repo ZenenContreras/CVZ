@@ -21,9 +21,14 @@ type AdminStore interface {
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
-	ProductsByCode(ctx context.Context, code string, exceptID int64) ([]model.Product, error)
 	ListAdminProducts(ctx context.Context, mode string, categoryID int64, query, pattern string, limit, offset int) ([]model.Product, int, error)
 	SetProductImage(ctx context.Context, id int64, path string) error
+	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
+	InsertVariant(ctx context.Context, productID int64, name string) (model.ProductVariant, error)
+	VariantByID(ctx context.Context, productID, variantID int64) (model.ProductVariant, error)
+	UpdateVariant(ctx context.Context, productID, variantID int64, name string) (model.ProductVariant, error)
+	DeleteVariant(ctx context.Context, productID, variantID int64) error
+	SetVariantImage(ctx context.Context, variantID int64, path string) error
 }
 
 type Admin struct {
@@ -123,9 +128,6 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 	if err != nil {
 		return model.Product{}, err
 	}
-	if err := s.checkVariantMin(ctx, in); err != nil {
-		return model.Product{}, err
-	}
 	var saved model.Product
 	err = trySlugs(slugify(in.Name), func(slug string) error {
 		in.Slug = slug
@@ -144,37 +146,72 @@ func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Prod
 	if in.ID < 1 {
 		return model.Product{}, model.ErrNotFound
 	}
-	if err := s.checkVariantMin(ctx, in); err != nil {
-		return model.Product{}, err
-	}
 	saved, err := s.store.UpdateProduct(ctx, in)
 	return saved, mapWrite(err)
-}
-
-func (s *Admin) checkVariantMin(ctx context.Context, in model.Product) error {
-	if in.Code == "" {
-		return nil
-	}
-	others, err := s.store.ProductsByCode(ctx, in.Code, in.ID)
-	if err != nil {
-		return err
-	}
-	for _, other := range others {
-		if other.MinQty != in.MinQty {
-			return &model.StatusError{
-				Status: 400,
-				Msg:    "El mínimo de compra tiene que ser el mismo en todas las variaciones de esa referencia.",
-			}
-		}
-	}
-	return nil
 }
 
 func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
 	if id < 1 {
 		return model.Product{}, model.ErrNotFound
 	}
-	return s.store.ProductByID(ctx, id)
+	product, err := s.store.ProductByID(ctx, id)
+	if err != nil {
+		return model.Product{}, err
+	}
+	variants, err := s.store.VariantsByProductID(ctx, id)
+	if err != nil {
+		return model.Product{}, err
+	}
+	if len(variants) > 0 {
+		product.Variants = variants
+	}
+	return product, nil
+}
+
+func (s *Admin) CreateVariant(ctx context.Context, productID int64, name string) (model.ProductVariant, error) {
+	if productID < 1 {
+		return model.ProductVariant{}, model.ErrNotFound
+	}
+	name, err := cleanVariant(name)
+	if err != nil {
+		return model.ProductVariant{}, err
+	}
+	if name == "" {
+		return model.ProductVariant{}, &model.StatusError{Status: 400, Msg: "La variación es obligatoria."}
+	}
+	if _, err := s.store.ProductByID(ctx, productID); err != nil {
+		return model.ProductVariant{}, err
+	}
+	saved, err := s.store.InsertVariant(ctx, productID, name)
+	if uniqueConstraint(err) == "product_variants_product_name_lower_idx" {
+		return model.ProductVariant{}, &model.StatusError{Status: 409, Msg: "Esa variación ya está en el producto."}
+	}
+	return saved, err
+}
+
+func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, name string) (model.ProductVariant, error) {
+	if productID < 1 || variantID < 1 {
+		return model.ProductVariant{}, model.ErrNotFound
+	}
+	name, err := cleanVariant(name)
+	if err != nil {
+		return model.ProductVariant{}, err
+	}
+	if name == "" {
+		return model.ProductVariant{}, &model.StatusError{Status: 400, Msg: "La variación es obligatoria."}
+	}
+	saved, err := s.store.UpdateVariant(ctx, productID, variantID, name)
+	if uniqueConstraint(err) == "product_variants_product_name_lower_idx" {
+		return model.ProductVariant{}, &model.StatusError{Status: 409, Msg: "Esa variación ya está en el producto."}
+	}
+	return saved, err
+}
+
+func (s *Admin) DeleteVariant(ctx context.Context, productID, variantID int64) error {
+	if productID < 1 || variantID < 1 {
+		return model.ErrNotFound
+	}
+	return s.store.DeleteVariant(ctx, productID, variantID)
 }
 
 func (s *Admin) Products(ctx context.Context, categoria, rawQuery string, page, pageSize int) (model.ProductPage, error) {
@@ -256,11 +293,11 @@ func cleanProduct(in model.Product) (model.Product, error) {
 		return model.Product{}, err
 	}
 	in.Code = code
-	variant, err := cleanVariant(in.Variant)
+	label, err := cleanVariant(in.VariantLabel)
 	if err != nil {
 		return model.Product{}, err
 	}
-	in.Variant = variant
+	in.VariantLabel = label
 	in.Description = strings.TrimSpace(in.Description)
 	if utf8.RuneCountInString(in.Description) > 4000 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "La descripción es demasiado larga."}
@@ -344,8 +381,8 @@ func trySlugs(base string, fn func(string) error) error {
 		if err == nil {
 			return nil
 		}
-		if uniqueConstraint(err) == "products_code_variant_lower_idx" {
-			return &model.StatusError{Status: 409, Msg: "Esa referencia y variación ya están usadas."}
+		if uniqueConstraint(err) == "products_code_lower_idx" {
+			return &model.StatusError{Status: 409, Msg: "Esa referencia ya está usada."}
 		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -394,8 +431,8 @@ func cleanVariant(variant string) (string, error) {
 }
 
 func mapWrite(err error) error {
-	if uniqueConstraint(err) == "products_code_variant_lower_idx" {
-		return &model.StatusError{Status: 409, Msg: "Esa referencia y variación ya están usadas."}
+	if uniqueConstraint(err) == "products_code_lower_idx" {
+		return &model.StatusError{Status: 409, Msg: "Esa referencia ya está usada."}
 	}
 	return mapCategory(err)
 }

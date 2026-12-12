@@ -1,6 +1,6 @@
 import { apiURL } from "@/lib/api";
 
-const namePattern = /^[1-9]\d*\.(jpg|png|webp)$/;
+const namePattern = /^v?[1-9]\d*\.(jpg|png|webp)$/;
 
 export async function GET(_request: Request, ctx: { params: Promise<{ name: string }> }) {
   const { name } = await ctx.params;

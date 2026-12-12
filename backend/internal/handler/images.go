@@ -7,7 +7,7 @@ import (
 	"regexp"
 )
 
-var imageName = regexp.MustCompile(`^[1-9][0-9]*\.(jpg|png|webp)$`)
+var imageName = regexp.MustCompile(`^v?[1-9][0-9]*\.(jpg|png|webp)$`)
 
 type Images struct {
 	dir string

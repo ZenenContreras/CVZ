@@ -14,7 +14,7 @@ type CatalogStore interface {
 	PriceBounds(ctx context.Context, categorySlug string) (min, max int64, err error)
 	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
-	ProductsByCode(ctx context.Context, code string, exceptID int64) ([]model.Product, error)
+	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 }
 
 type Catalog struct {
@@ -94,23 +94,12 @@ func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, erro
 	if err != nil {
 		return model.Product{}, err
 	}
-	if product.Code == "" {
-		return product, nil
-	}
-	items, err := s.store.ProductsByCode(ctx, product.Code, 0)
+	variants, err := s.store.VariantsByProductID(ctx, product.ID)
 	if err != nil {
 		return model.Product{}, err
 	}
-	out := make([]model.Product, 0, len(items))
-	for _, item := range items {
-		if !item.Active {
-			continue
-		}
-		item.Variants = nil
-		out = append(out, item)
-	}
-	if len(out) > 1 {
-		product.Variants = out
+	if len(variants) > 0 {
+		product.Variants = variants
 	}
 	return product, nil
 }

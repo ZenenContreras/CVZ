@@ -8,6 +8,12 @@ export type Category = {
   price_max?: number;
 };
 
+export type ProductVariant = {
+  id: number;
+  name: string;
+  image: string;
+};
+
 export type Product = {
   id: number;
   category_id: number | null;
@@ -20,10 +26,10 @@ export type Product = {
   available: boolean;
   active: boolean;
   code: string;
-  variant: string;
+  variant_label: string;
   image: string;
   min_qty: number;
-  variants?: Product[];
+  variants?: ProductVariant[];
 };
 
 export type ProductPage = {

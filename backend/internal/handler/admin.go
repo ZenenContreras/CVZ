@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"mime/multipart"
 	"net/http"
 	"strconv"
 
@@ -26,6 +27,9 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("GET /api/admin/products/{id}", h.guard(http.HandlerFunc(h.getProduct)))
 	mux.Handle("PATCH /api/admin/products/{id}", h.guard(http.HandlerFunc(h.updateProduct)))
 	mux.Handle("POST /api/admin/products/{id}/image", h.guard(http.HandlerFunc(h.uploadImage)))
+	mux.Handle("POST /api/admin/products/{id}/variants", h.guard(http.HandlerFunc(h.createVariant)))
+	mux.Handle("PATCH /api/admin/products/{id}/variants/{variantID}", h.guard(http.HandlerFunc(h.updateVariant)))
+	mux.Handle("DELETE /api/admin/products/{id}/variants/{variantID}", h.guard(http.HandlerFunc(h.deleteVariant)))
 	mux.Handle("POST /api/admin/categories", h.guard(http.HandlerFunc(h.createCategory)))
 	mux.Handle("PATCH /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.updateCategory)))
 	mux.Handle("DELETE /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.deleteCategory)))
@@ -168,19 +172,8 @@ func (h *Admin) uploadImage(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	r.Body = http.MaxBytesReader(w, r.Body, 2<<20+512)
-	if err := r.ParseMultipartForm(2 << 20); err != nil {
-		var max *http.MaxBytesError
-		if errors.As(err, &max) {
-			writeError(w, http.StatusRequestEntityTooLarge, "La imagen pesa más de 2 MB.")
-			return
-		}
-		writeError(w, http.StatusBadRequest, "La imagen no llegó bien.")
-		return
-	}
-	file, _, err := r.FormFile("image")
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "Falta la imagen.")
+	file, ok := readImageFile(w, r)
+	if !ok {
 		return
 	}
 	defer file.Close()
@@ -190,6 +183,101 @@ func (h *Admin) uploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"image": path})
+}
+
+func (h *Admin) createVariant(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20+512)
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		var max *http.MaxBytesError
+		if errors.As(err, &max) {
+			writeError(w, http.StatusRequestEntityTooLarge, "La imagen pesa más de 2 MB.")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "El formulario no llegó bien.")
+		return
+	}
+	name := r.FormValue("name")
+	variant, err := h.svc.CreateVariant(r.Context(), id, name)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	file, _, err := r.FormFile("image")
+	if err == nil {
+		defer file.Close()
+		path, imgErr := h.svc.SaveVariantImage(r.Context(), id, variant.ID, file)
+		if imgErr != nil {
+			_ = h.svc.DeleteVariant(r.Context(), id, variant.ID)
+			fail(w, r, imgErr)
+			return
+		}
+		variant.Image = path
+	}
+	writeJSON(w, http.StatusCreated, variant)
+}
+
+func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	variantID, err := strconv.ParseInt(r.PathValue("variantID"), 10, 64)
+	if err != nil || variantID < 1 {
+		writeError(w, http.StatusNotFound, "No encontrado.")
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	variant, err := h.svc.UpdateVariant(r.Context(), id, variantID, body.Name)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, variant)
+}
+
+func (h *Admin) deleteVariant(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	variantID, err := strconv.ParseInt(r.PathValue("variantID"), 10, 64)
+	if err != nil || variantID < 1 {
+		writeError(w, http.StatusNotFound, "No encontrado.")
+		return
+	}
+	if err := h.svc.DeleteVariant(r.Context(), id, variantID); err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func readImageFile(w http.ResponseWriter, r *http.Request) (multipart.File, bool) {
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20+512)
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		var max *http.MaxBytesError
+		if errors.As(err, &max) {
+			writeError(w, http.StatusRequestEntityTooLarge, "La imagen pesa más de 2 MB.")
+			return nil, false
+		}
+		writeError(w, http.StatusBadRequest, "La imagen no llegó bien.")
+		return nil, false
+	}
+	f, _, err := r.FormFile("image")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Falta la imagen.")
+		return nil, false
+	}
+	return f, true
 }
 
 func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {

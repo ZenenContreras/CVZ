@@ -17,6 +17,7 @@ export type CartLine = {
   image?: string;
   code?: string;
   variant?: string;
+  variant_id?: number;
 };
 
 type Addable = {
@@ -30,6 +31,8 @@ type Addable = {
   image?: string;
   code?: string;
   variant?: string;
+  variant_id?: number;
+  mix?: boolean;
 };
 
 type Cart = {
@@ -38,8 +41,8 @@ type Cart = {
   count: number;
   total: number;
   add: (product: Addable, qty?: number) => void;
-  setQty: (id: number, qty: number) => void;
-  remove: (id: number) => void;
+  setQty: (id: number, qty: number, variantId?: number) => void;
+  remove: (id: number, variantId?: number) => void;
 };
 
 const KEY = "cvz-cart";
@@ -75,8 +78,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
     add(product, qty) {
       const min = product.min_qty && product.min_qty > 0 ? product.min_qty : 1;
       const amount = Number.isInteger(qty) && qty !== undefined && qty > 0 ? qty : min;
+      const variantId = product.variant_id ?? 0;
       const prev = parse(readStorage());
-      const index = prev.findIndex((line) => line.id === product.id);
+      const index = prev.findIndex(
+        (line) => line.id === product.id && (line.variant_id ?? 0) === variantId,
+      );
       const extras = {
         min_qty: min,
         price_6: product.price_6 ?? null,
@@ -84,6 +90,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         image: product.image ?? "",
         code: product.code ?? "",
         variant: product.variant ?? "",
+        variant_id: variantId || undefined,
         price: product.price,
       };
       if (index === -1) {
@@ -93,7 +100,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             id: product.id,
             slug: product.slug,
             name: product.name,
-            qty: Math.max(amount, product.code ? 1 : min),
+            qty: Math.max(amount, product.mix ? 1 : min),
             ...extras,
           },
         ]);
@@ -108,23 +115,25 @@ export function CartProvider({ children }: { children: ReactNode }) {
       };
       write(next);
     },
-    setQty(id, qty) {
+    setQty(id, qty, variantId = 0) {
       if (!Number.isInteger(qty) || qty < 1) return;
       const prev = parse(readStorage());
       write(
         prev.map((line) => {
-          if (line.id !== id) return line;
-          const code = (line.code ?? "").trim().toLowerCase();
-          const alone =
-            !code || prev.filter((item) => (item.code ?? "").trim().toLowerCase() === code).length === 1;
+          if (line.id !== id || (line.variant_id ?? 0) !== variantId) return line;
+          const alone = prev.filter((item) => sameGroup(item, line)).length === 1;
           const min = alone && line.min_qty && line.min_qty > 0 ? line.min_qty : 1;
           if (qty < min) return line;
           return { ...line, qty };
         }),
       );
     },
-    remove(id) {
-      write(parse(readStorage()).filter((line) => line.id !== id));
+    remove(id, variantId = 0) {
+      write(
+        parse(readStorage()).filter(
+          (line) => !(line.id === id && (line.variant_id ?? 0) === variantId),
+        ),
+      );
     },
   };
 
@@ -261,4 +270,11 @@ function isLine(value: unknown): value is CartLine {
     Number.isInteger(line.qty) &&
     line.qty > 0
   );
+}
+
+function sameGroup(a: CartLine, b: CartLine) {
+  const codeA = (a.code ?? "").trim().toLowerCase();
+  const codeB = (b.code ?? "").trim().toLowerCase();
+  if (codeA && codeB) return codeA === codeB;
+  return a.id === b.id;
 }

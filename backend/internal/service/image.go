@@ -31,53 +31,78 @@ func (s *Admin) SaveImage(ctx context.Context, id int64, r io.Reader) (string, e
 	if id < 1 {
 		return "", model.ErrNotFound
 	}
-	if s.images == "" {
-		return "", &model.StatusError{Status: 500, Msg: "Error interno."}
-	}
-	buf, err := io.ReadAll(io.LimitReader(r, maxImage+1))
+	public, final, err := s.writeImageFile(fmt.Sprintf("%d", id), r)
 	if err != nil {
 		return "", err
 	}
-	if len(buf) > maxImage {
-		return "", &model.StatusError{Status: 413, Msg: "La imagen pesa más de 2 MB."}
-	}
-	ext := imageExt(buf)
-	if ext == "" {
-		return "", &model.StatusError{Status: 400, Msg: "La imagen tiene que ser JPEG, PNG o WebP."}
-	}
-	if err := os.MkdirAll(s.images, 0o755); err != nil {
-		return "", err
-	}
-	name := fmt.Sprintf("%d.%s", id, ext)
-	final := filepath.Join(s.images, name)
-	tmp, err := os.CreateTemp(s.images, "upload-*")
-	if err != nil {
-		return "", err
-	}
-	tmpName := tmp.Name()
-	if _, err := tmp.Write(buf); err != nil {
-		tmp.Close()
-		os.Remove(tmpName)
-		return "", err
-	}
-	if err := tmp.Close(); err != nil {
-		os.Remove(tmpName)
-		return "", err
-	}
-	if err := os.Rename(tmpName, final); err != nil {
-		os.Remove(tmpName)
-		return "", err
-	}
-	for _, other := range []string{"jpg", "png", "webp"} {
-		if other == ext {
-			continue
-		}
-		os.Remove(filepath.Join(s.images, fmt.Sprintf("%d.%s", id, other)))
-	}
-	public := "/imagenes/" + name
 	if err := s.store.SetProductImage(ctx, id, public); err != nil {
 		os.Remove(final)
 		return "", err
 	}
 	return public, nil
+}
+
+func (s *Admin) SaveVariantImage(ctx context.Context, productID, variantID int64, r io.Reader) (string, error) {
+	if productID < 1 || variantID < 1 {
+		return "", model.ErrNotFound
+	}
+	if _, err := s.store.VariantByID(ctx, productID, variantID); err != nil {
+		return "", err
+	}
+	public, final, err := s.writeImageFile(fmt.Sprintf("v%d", variantID), r)
+	if err != nil {
+		return "", err
+	}
+	if err := s.store.SetVariantImage(ctx, variantID, public); err != nil {
+		os.Remove(final)
+		return "", err
+	}
+	return public, nil
+}
+
+func (s *Admin) writeImageFile(stem string, r io.Reader) (public, final string, err error) {
+	if s.images == "" {
+		return "", "", &model.StatusError{Status: 500, Msg: "Error interno."}
+	}
+	buf, err := io.ReadAll(io.LimitReader(r, maxImage+1))
+	if err != nil {
+		return "", "", err
+	}
+	if len(buf) > maxImage {
+		return "", "", &model.StatusError{Status: 413, Msg: "La imagen pesa más de 2 MB."}
+	}
+	ext := imageExt(buf)
+	if ext == "" {
+		return "", "", &model.StatusError{Status: 400, Msg: "La imagen tiene que ser JPEG, PNG o WebP."}
+	}
+	if err := os.MkdirAll(s.images, 0o755); err != nil {
+		return "", "", err
+	}
+	name := stem + "." + ext
+	final = filepath.Join(s.images, name)
+	tmp, err := os.CreateTemp(s.images, "upload-*")
+	if err != nil {
+		return "", "", err
+	}
+	tmpName := tmp.Name()
+	if _, err := tmp.Write(buf); err != nil {
+		tmp.Close()
+		os.Remove(tmpName)
+		return "", "", err
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return "", "", err
+	}
+	if err := os.Rename(tmpName, final); err != nil {
+		os.Remove(tmpName)
+		return "", "", err
+	}
+	for _, other := range []string{"jpg", "png", "webp"} {
+		if other == ext {
+			continue
+		}
+		os.Remove(filepath.Join(s.images, stem+"."+other))
+	}
+	return "/imagenes/" + name, final, nil
 }
