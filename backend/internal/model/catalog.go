@@ -23,9 +23,10 @@ type Category struct {
 }
 
 type ProductVariant struct {
-	ID    int64  `json:"id"`
-	Name  string `json:"name"`
-	Image string `json:"image"`
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Image     string `json:"image"`
+	Available bool   `json:"available"`
 }
 
 type Product struct {

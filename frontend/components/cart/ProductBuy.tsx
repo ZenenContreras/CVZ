@@ -1,15 +1,26 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { AddButton } from "@/components/cart/AddButton";
 import type { Product, ProductVariant } from "@/lib/api";
-import { formatCOP } from "@/lib/order";
+import { formatCOP, variantPath, variantSlug } from "@/lib/order";
 
-export function ProductBuy({ product }: { product: Product }) {
+export function ProductBuy({ product, variacion }: { product: Product; variacion?: string }) {
+  const router = useRouter();
   const variants = product.variants ?? [];
-  const [selected, setSelected] = useState<ProductVariant | null>(variants[0] ?? null);
+  const pick = variants.find((item) => item.available && variantSlug(item.name) === variacion);
+  const first = variants.find((item) => item.available) ?? null;
+  const [selected, setSelected] = useState<ProductVariant | null>(pick ?? first);
   const image = selected?.image || product.image;
-  const mix = variants.length > 1;
+  const mix = variants.filter((item) => item.available).length > 1;
+  const canAdd = product.available && (variants.length === 0 || Boolean(selected?.available));
+
+  function choose(item: ProductVariant) {
+    if (!item.available) return;
+    setSelected(item);
+    router.replace(variantPath(product.slug, item.name));
+  }
 
   return (
     <div
@@ -31,11 +42,7 @@ export function ProductBuy({ product }: { product: Product }) {
         {product.price_12 != null ? (
           <p className="mt-2 text-sm tabular-nums">12 unidades {formatCOP(product.price_12)} c/u</p>
         ) : null}
-        {product.min_qty > 1 ? (
-          <p className="mt-3 text-sm tabular-nums">
-            Mínimo {product.min_qty} unidades: {formatCOP(product.price)} c/u
-          </p>
-        ) : null}
+        {product.min_qty > 1 ? <p className="mt-3 text-sm tabular-nums">Min {product.min_qty}</p> : null}
         <p className={`mt-3 text-sm ${product.available ? "" : "text-sold"}`}>
           {product.available ? "Disponible" : "Agotado"}
         </p>
@@ -48,12 +55,13 @@ export function ProductBuy({ product }: { product: Product }) {
                   <button
                     type="button"
                     aria-pressed={selected?.id === item.id}
-                    className={`inline-flex h-11 items-center border px-4 text-sm ${
+                    disabled={!item.available}
+                    className={`inline-flex h-11 items-center border px-4 text-sm disabled:text-sold ${
                       selected?.id === item.id ? "border-ink" : "border-line"
                     }`}
-                    onClick={() => setSelected(item)}
+                    onClick={() => choose(item)}
                   >
-                    {item.name}
+                    {item.available ? item.name : `${item.name} · Agotado`}
                   </button>
                 </li>
               ))}
@@ -68,7 +76,7 @@ export function ProductBuy({ product }: { product: Product }) {
               slug: product.slug,
               name: product.name,
               price: product.price,
-              available: product.available,
+              available: canAdd,
               min_qty: product.min_qty,
               price_6: product.price_6,
               price_12: product.price_12,

@@ -26,7 +26,7 @@ type AdminStore interface {
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 	InsertVariant(ctx context.Context, productID int64, name string) (model.ProductVariant, error)
 	VariantByID(ctx context.Context, productID, variantID int64) (model.ProductVariant, error)
-	UpdateVariant(ctx context.Context, productID, variantID int64, name string) (model.ProductVariant, error)
+	UpdateVariant(ctx context.Context, productID, variantID int64, name string, available bool) (model.ProductVariant, error)
 	DeleteVariant(ctx context.Context, productID, variantID int64) error
 	SetVariantImage(ctx context.Context, variantID int64, path string) error
 }
@@ -189,7 +189,7 @@ func (s *Admin) CreateVariant(ctx context.Context, productID int64, name string)
 	return saved, err
 }
 
-func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, name string) (model.ProductVariant, error) {
+func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, name string, available bool) (model.ProductVariant, error) {
 	if productID < 1 || variantID < 1 {
 		return model.ProductVariant{}, model.ErrNotFound
 	}
@@ -200,7 +200,7 @@ func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, n
 	if name == "" {
 		return model.ProductVariant{}, &model.StatusError{Status: 400, Msg: "La variación es obligatoria."}
 	}
-	saved, err := s.store.UpdateVariant(ctx, productID, variantID, name)
+	saved, err := s.store.UpdateVariant(ctx, productID, variantID, name, available)
 	if uniqueConstraint(err) == "product_variants_product_name_lower_idx" {
 		return model.ProductVariant{}, &model.StatusError{Status: 409, Msg: "Esa variación ya está en el producto."}
 	}

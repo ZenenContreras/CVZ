@@ -4,6 +4,8 @@ import {
   formatCOP,
   lineLabel,
   nextTierHint,
+  variantPath,
+  variantSlug,
   orderMessage,
   orderTotal,
   referenceComplete,
@@ -61,6 +63,11 @@ test("el descuento de 6 suma variaciones del mismo código", () => {
 test("lineLabel une código nombre y variación", () => {
   assert.equal(lineLabel({ name: "Tinte", code: "T1", variant: "Rojo" }), "T1 · Tinte · Rojo");
   assert.equal(lineLabel({ name: "Tinte" }), "Tinte");
+});
+
+test("variantSlug deja el nombre en la ruta", () => {
+  assert.equal(variantSlug("Azul claro"), "azul-claro");
+  assert.equal(variantPath("tinte", "Rojo"), "/p/tinte/rojo");
 });
 
 test("recoger nombra la tienda y domicilio usa los campos escritos", () => {

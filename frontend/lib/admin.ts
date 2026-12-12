@@ -119,7 +119,7 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   const res = await adminSend(
     `/api/admin/products/${encodeURIComponent(productID)}/variants/${encodeURIComponent(variantID)}`,
     "PATCH",
-    { name },
+    { name, available: formData.get("available") === "1" },
   );
   if (!res.ok) return { error: res.error };
   redirect(`/admin/productos/${encodeURIComponent(productID)}`);

@@ -45,6 +45,21 @@ export function lineLabel(line: { name: string; code?: string; variant?: string 
   return [line.code?.trim(), line.name, line.variant?.trim()].filter(Boolean).join(" · ");
 }
 
+export function variantSlug(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
+export function variantPath(slug: string, name?: string) {
+  const part = name ? variantSlug(name) : "";
+  return part ? `/p/${slug}/${part}` : `/p/${slug}`;
+}
+
 export function pricingQty(line: OrderLine, lines: OrderLine[]) {
   const code = (line.code ?? "").trim().toLowerCase();
   if (code) {

@@ -231,12 +231,13 @@ func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name string `json:"name"`
+		Name      string `json:"name"`
+		Available bool   `json:"available"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	variant, err := h.svc.UpdateVariant(r.Context(), id, variantID, body.Name)
+	variant, err := h.svc.UpdateVariant(r.Context(), id, variantID, body.Name, body.Available)
 	if err != nil {
 		fail(w, r, err)
 		return

@@ -52,6 +52,10 @@ export function VariantManager({
                       className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm"
                     />
                   </label>
+                  <label className="flex h-10 items-center gap-2 text-sm">
+                    <input type="checkbox" name="available" value="1" defaultChecked={variant.available} />
+                    Disponible
+                  </label>
                   <button
                     type="submit"
                     disabled={updating}

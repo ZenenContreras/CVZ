@@ -8,6 +8,7 @@ import {
   formatCOP,
   lineLabel,
   nextTierHint,
+  variantPath,
   orderMessage,
   orderTotal,
   referenceComplete,
@@ -66,7 +67,7 @@ export function Pedido() {
   const href = blocked ? "#pedido" : whatsappURL(message);
 
   return (
-    <div id="pedido" className="mx-auto max-w-6xl px-4 pt-8 pb-16">
+    <div id="pedido" className="mx-auto max-w-6xl px-4 pt-8 pb-18">
       <BackLink />
       <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
       <div className="mt-8 space-y-8 border-t border-line">
@@ -86,10 +87,12 @@ export function Pedido() {
               {shared ? (
                 <div className="pt-5">
                   {group.code ? <p className="font-medium">Referencia {group.code}</p> : null}
-                  <p className={`text-sm ${group.code ? "mt-1" : ""} ${group.qty < group.min ? "text-sold" : ""}`}>
-                    Llevas {group.qty} de {group.min}
-                    {group.qty < group.min ? ` · Faltan ${group.min - group.qty}` : ""}
-                  </p>
+                  <p className={group.code ? "mt-1 font-medium" : "font-medium"}>{sample.name}</p>
+                  {group.qty < group.min ? (
+                    <p className="mt-1 text-sm text-sold">
+                      Mínimo {group.min} unidades. Llevas {group.qty}. Faltan {group.min - group.qty}.
+                    </p>
+                  ) : null}
                   {groupHint ? (
                     <p className="mt-1 text-sm">
                       Agrega {groupHint.more} más para que te quede en {formatCOP(groupHint.price)}
@@ -105,6 +108,8 @@ export function Pedido() {
                       key={`${cartLine.id}-${cartLine.variant_id ?? 0}`}
                       line={cartLine}
                       groupQty={group.qty}
+                      title={shared && cartLine.variant ? cartLine.variant : lineLabel(cartLine)}
+                      href={variantPath(cartLine.slug, cartLine.variant)}
                       floor={shared ? 1 : cartLine.min_qty && cartLine.min_qty > 0 ? cartLine.min_qty : 1}
                       showMin={!shared && (cartLine.min_qty ?? 1) > 1}
                       showHint={!shared}
@@ -265,6 +270,8 @@ export function Pedido() {
 function LineRow({
   line,
   groupQty,
+  title,
+  href,
   floor,
   showMin,
   showHint,
@@ -273,6 +280,8 @@ function LineRow({
 }: {
   line: CartLine;
   groupQty: number;
+  title: string;
+  href: string;
   floor: number;
   showMin: boolean;
   showHint: boolean;
@@ -292,8 +301,8 @@ function LineRow({
         ) : null}
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-4">
-            <Link href={`/p/${line.slug}`} className="font-medium hover:underline">
-              {lineLabel(line)}
+            <Link href={href} className="font-medium hover:underline">
+              {title}
             </Link>
             <p className="shrink-0 tabular-nums">{formatCOP(unit * line.qty)}</p>
           </div>

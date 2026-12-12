@@ -26,11 +26,7 @@ export function ProductCard({ product }: { product: Product }) {
         {product.price_12 != null ? (
           <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)} c/u</p>
         ) : null}
-        {min > 0 ? (
-          <p className="text-sm tabular-nums">
-            Mínimo {min} unidades: {formatCOP(product.price)} c/u
-          </p>
-        ) : null}
+        {min > 0 ? <p className="text-sm tabular-nums">Min {min}</p> : null}
         <div className="mt-auto pt-3">
           <AddButton product={product} />
         </div>
