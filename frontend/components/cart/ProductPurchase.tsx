@@ -14,6 +14,8 @@ export function ProductPurchase({
     price: number;
     available: boolean;
     min_qty?: number;
+    price_6?: number | null;
+    price_12?: number | null;
   };
 }) {
   const { add, count } = useCart();

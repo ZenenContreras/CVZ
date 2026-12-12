@@ -8,6 +8,8 @@ export type OrderLine = {
   name: string;
   price: number;
   qty: number;
+  price_6?: number | null;
+  price_12?: number | null;
 };
 
 export type Delivery = {
@@ -26,8 +28,19 @@ export function formatCOP(price: number) {
   }).format(price);
 }
 
+export function unitPrice(line: {
+  price: number;
+  qty: number;
+  price_6?: number | null;
+  price_12?: number | null;
+}) {
+  if (line.qty >= 12 && line.price_12 != null) return line.price_12;
+  if (line.qty >= 6 && line.price_6 != null) return line.price_6;
+  return line.price;
+}
+
 export function orderTotal(lines: OrderLine[]) {
-  return lines.reduce((sum, line) => sum + line.price * line.qty, 0);
+  return lines.reduce((sum, line) => sum + unitPrice(line) * line.qty, 0);
 }
 
 export function orderMessage(input: {
@@ -44,7 +57,10 @@ export function orderMessage(input: {
     "Pedido CVZ",
     ...head,
     "",
-    ...lines.map((line) => `${line.name} x${line.qty} — ${formatCOP(line.price * line.qty)}`),
+    ...lines.map((line) => {
+      const unit = unitPrice(line);
+      return `${line.name} x${line.qty} — ${formatCOP(unit * line.qty)}`;
+    }),
     "",
     `Total: ${formatCOP(orderTotal(lines))}`,
   ].join("\n");
@@ -55,7 +71,7 @@ function deliveryHead(delivery?: Delivery) {
   const address = (delivery?.address ?? "").trim();
   const neighborhood = (delivery?.neighborhood ?? "").trim();
   const phone = (delivery?.phone ?? "").trim();
-  const notes = (delivery?.notes ?? "").trim();
+  const notes = (delivery?.notes ?? "").trim().slice(0, 200);
   const head = [
     "Domicilio",
     `Ciudad: ${city}`,

@@ -26,12 +26,18 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
       {product.image ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-          <img src={product.image} alt="" className="mt-6 aspect-[4/5] w-full object-cover sm:aspect-[5/4]" />
+          <img src={product.image} alt="" className="mt-6 aspect-square w-full object-cover" />
         </>
       ) : null}
       <h1 className="mt-8 text-4xl font-medium tracking-tight">{product.name}</h1>
       {product.code ? <p className="mt-3 text-sm tabular-nums">Código {product.code}</p> : null}
       <p className="mt-4 text-3xl tabular-nums">{formatCOP(product.price)}</p>
+      {product.price_6 != null ? (
+        <p className="mt-2 text-sm tabular-nums">6 unidades {formatCOP(product.price_6)}</p>
+      ) : null}
+      {product.price_12 != null ? (
+        <p className="mt-2 text-sm tabular-nums">12 unidades {formatCOP(product.price_12)}</p>
+      ) : null}
       {min > 0 ? <p className="mt-3 text-sm">Mínimo {min} unidades</p> : null}
       <p className={`mt-3 text-sm ${product.available ? "" : "text-sold"}`}>
         {product.available ? "Disponible" : "Agotado"}
@@ -48,6 +54,8 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
           price: product.price,
           available: product.available,
           min_qty: product.min_qty,
+          price_6: product.price_6,
+          price_12: product.price_12,
         }}
       />
     </article>

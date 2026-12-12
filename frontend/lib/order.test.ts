@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatCOP, orderMessage, orderTotal } from "./order.ts";
+import { formatCOP, orderMessage, orderTotal, unitPrice } from "./order.ts";
 
 test("el total multiplica precio por cantidad", () => {
   assert.equal(
@@ -10,6 +10,18 @@ test("el total multiplica precio por cantidad", () => {
     ]),
     27300,
   );
+});
+
+test("unitPrice usa el escalón según la cantidad", () => {
+  const line = { price: 1000, price_6: 900, price_12: 800, qty: 1 };
+  assert.equal(unitPrice({ ...line, qty: 1 }), 1000);
+  assert.equal(unitPrice({ ...line, qty: 6 }), 900);
+  assert.equal(unitPrice({ ...line, qty: 12 }), 800);
+  assert.equal(unitPrice({ price: 1000, price_6: 900, qty: 12 }), 900);
+});
+
+test("el total aplica el escalón de 6 y 12", () => {
+  assert.equal(orderTotal([{ name: "Vaso", price: 1000, price_6: 900, price_12: 800, qty: 12 }]), 9600);
 });
 
 test("recoger nombra la tienda y domicilio usa los campos escritos", () => {

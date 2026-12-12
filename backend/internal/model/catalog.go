@@ -27,6 +27,8 @@ type Product struct {
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
 	Price       int64  `json:"price"`
+	Price6      *int64 `json:"price_6"`
+	Price12     *int64 `json:"price_12"`
 	Available   bool   `json:"available"`
 	Active      bool   `json:"active"`
 	Code        string `json:"code"`

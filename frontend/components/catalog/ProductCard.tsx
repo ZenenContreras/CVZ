@@ -9,7 +9,7 @@ export function ProductCard({ product }: { product: Product }) {
       {product.image ? (
         <Link href={`/p/${product.slug}`} className="mb-4 block bg-paper">
           {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-          <img src={product.image} alt="" className="aspect-[4/5] w-full object-cover" />
+          <img src={product.image} alt="" className="aspect-square w-full object-cover" />
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col gap-2">
@@ -20,6 +20,12 @@ export function ProductCard({ product }: { product: Product }) {
           </Link>
         </h2>
         <p className="text-base tabular-nums">{formatCOP(product.price)}</p>
+        {product.price_6 != null ? (
+          <p className="text-sm tabular-nums">6 unidades {formatCOP(product.price_6)}</p>
+        ) : null}
+        {product.price_12 != null ? (
+          <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)}</p>
+        ) : null}
         {min > 0 ? <p className="text-sm">Mínimo {min} unidades</p> : null}
         <p className={`text-sm ${product.available ? "" : "text-sold"}`}>
           {product.available ? "Disponible" : "Agotado"}

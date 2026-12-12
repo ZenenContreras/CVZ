@@ -12,9 +12,19 @@ export type CartLine = {
   price: number;
   qty: number;
   min_qty?: number;
+  price_6?: number | null;
+  price_12?: number | null;
 };
 
-type Addable = { id: number; slug: string; name: string; price: number; min_qty?: number };
+type Addable = {
+  id: number;
+  slug: string;
+  name: string;
+  price: number;
+  min_qty?: number;
+  price_6?: number | null;
+  price_12?: number | null;
+};
 
 type Cart = {
   lines: CartLine[];
@@ -71,6 +81,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
             price: product.price,
             qty: Math.max(amount, min),
             min_qty: min,
+            price_6: product.price_6 ?? null,
+            price_12: product.price_12 ?? null,
           },
         ]);
         return;
@@ -81,6 +93,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
         ...current,
         qty: current.qty + amount,
         min_qty: min,
+        price_6: product.price_6 ?? null,
+        price_12: product.price_12 ?? null,
+        price: product.price,
       };
       write(next);
     },
@@ -134,7 +149,7 @@ function OrderBar() {
         href="/pedido"
         className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 text-sm"
       >
-        <span>{count === 1 ? "1 producto" : `${count} productos`}</span>
+        <span>{count === 1 ? "1 unidad" : `${count} unidades`}</span>
         <span className="tabular-nums">{formatCOP(total)}</span>
         <span className="font-medium">Ver pedido</span>
       </Link>

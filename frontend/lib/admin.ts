@@ -9,11 +9,19 @@ function checked(formData: FormData, name: string) {
   return formData.get(name) === "1";
 }
 
-function categoryID(formData: FormData) {
-  const raw = String(formData.get("category_id") ?? "");
+function categoryID(formData: FormData, name = "category_id") {
+  const raw = String(formData.get(name) ?? "");
   if (!raw) return null;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+function optionalPrice(formData: FormData, name: string) {
+  const raw = String(formData.get(name) ?? "").trim();
+  if (!raw) return null;
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 0) return undefined;
+  return n;
 }
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -37,18 +45,36 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   if (!Number.isInteger(price) || price < 0) {
     return { error: "El precio tiene que ser un entero en pesos, cero o más." };
   }
+  const price6 = optionalPrice(formData, "price_6");
+  const price12 = optionalPrice(formData, "price_12");
+  if (price6 === undefined || price12 === undefined) {
+    return { error: "Los precios de 6 y 12 unidades tienen que ser enteros en pesos, cero o más." };
+  }
+  if (price6 !== null && price6 > price) {
+    return { error: "El precio desde 6 no puede ser mayor que el precio base." };
+  }
+  if (price12 !== null && price12 > price) {
+    return { error: "El precio desde 12 no puede ser mayor que el precio base." };
+  }
+  if (price6 !== null && price12 !== null && price12 > price6) {
+    return { error: "El precio desde 12 no puede ser mayor que el de 6." };
+  }
   const minQty = Number(formData.get("min_qty"));
   if (!Number.isInteger(minQty) || minQty < 1) {
     return { error: "El mínimo de compra debe ser 1 o más." };
   }
+  const subcategoryID = categoryID(formData, "subcategory_id");
+  const rootID = categoryID(formData, "category_id");
   const body = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
     price,
+    price_6: price6,
+    price_12: price12,
     min_qty: minQty,
     available: checked(formData, "available"),
     active: checked(formData, "active"),
-    category_id: categoryID(formData),
+    category_id: subcategoryID ?? rootID,
     code: String(formData.get("code") ?? ""),
   };
   const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
@@ -72,28 +98,42 @@ function parentID(formData: FormData) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export async function createCategory(formData: FormData) {
-  const res = await adminSend("/api/admin/categories", "POST", {
-    name: String(formData.get("name") ?? ""),
-    parent_id: parentID(formData),
-  });
-  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/categorias");
-}
-
 export async function updateCategory(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
     name: String(formData.get("name") ?? ""),
-    parent_id: parentID(formData),
+    parent_id: null,
   });
   if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
   redirect("/admin/categorias");
 }
 
-export async function deleteCategory(formData: FormData) {
+export async function createSubcategory(formData: FormData) {
+  const parent = parentID(formData);
+  if (!parent) redirect(`/admin/subcategorias?error=${encodeURIComponent("Elige una categoría.")}`);
+  const res = await adminSend("/api/admin/categories", "POST", {
+    name: String(formData.get("name") ?? ""),
+    parent_id: parent,
+  });
+  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/subcategorias");
+}
+
+export async function updateSubcategory(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const parent = parentID(formData);
+  if (!parent) redirect(`/admin/subcategorias?error=${encodeURIComponent("Elige una categoría.")}`);
+  const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
+    name: String(formData.get("name") ?? ""),
+    parent_id: parent,
+  });
+  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/subcategorias");
+}
+
+export async function deleteSubcategory(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
-  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/categorias");
+  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/subcategorias");
 }

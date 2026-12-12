@@ -7,7 +7,8 @@ export function Hero() {
           Cacharrería y Variedades Zuluaga
         </h1>
         <p className="mt-6 max-w-md text-lg leading-7">
-          Mayorista de hogar, belleza y variedades. Galería, Valledupar.
+          Vendemos al por mayor para surtir tu almacén o arrancar el tuyo. Hogar, belleza y
+          variedades. Galería, Valledupar.
         </p>
         <a
           href="#categorias"

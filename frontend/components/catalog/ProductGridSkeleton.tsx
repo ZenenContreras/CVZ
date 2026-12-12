@@ -7,7 +7,7 @@ export function ProductGridSkeleton({ count = 8 }: { count?: number }) {
       <li className="sr-only">Cargando productos</li>
       {Array.from({ length: count }, (_, index) => (
         <li key={index} className="min-w-0" aria-hidden="true">
-          <div className="aspect-[4/5] w-full bg-line" />
+          <div className="aspect-square w-full bg-line" />
           <div className="mt-4 h-4 w-1/3 bg-line" />
           <div className="mt-3 h-5 w-4/5 bg-line" />
           <div className="mt-3 h-5 w-1/2 bg-line" />

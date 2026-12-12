@@ -59,3 +59,20 @@ func TestCleanProductMinQty(t *testing.T) {
 		t.Fatalf("min_qty: %d", got.MinQty)
 	}
 }
+
+func TestCleanProductPriceTiers(t *testing.T) {
+	six := int64(900)
+	twelve := int64(950)
+	_, err := cleanProduct(model.Product{Name: "Vaso", Price: 1000, Price6: &six, Price12: &twelve, MinQty: 1})
+	if err == nil {
+		t.Fatal("price_12 above price_6 should fail")
+	}
+	twelve = 800
+	got, err := cleanProduct(model.Product{Name: "Vaso", Price: 1000, Price6: &six, Price12: &twelve, MinQty: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Price12 == nil || *got.Price12 != 800 {
+		t.Fatalf("price_12: %v", got.Price12)
+	}
+}

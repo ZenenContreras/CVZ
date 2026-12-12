@@ -5,7 +5,6 @@ import { ProductForm } from "@/components/admin/ProductForm";
 import { saveProduct } from "@/lib/admin";
 import { getAdminProduct } from "@/lib/admin-api";
 import { getCategories } from "@/lib/api";
-import { flatCategories } from "@/lib/categories";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -17,15 +16,12 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
 async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [product, categories] = await Promise.all([
-    getAdminProduct(id),
-    getCategories(),
-  ]);
+  const [product, categories] = await Promise.all([getAdminProduct(id), getCategories()]);
   if (!product) notFound();
   return (
     <section>
       <h1 className="mb-6 text-2xl font-semibold">Editar producto</h1>
-      <ProductForm action={saveProduct} product={product} categories={flatCategories(categories)} />
+      <ProductForm action={saveProduct} product={product} categories={categories} />
       <p className="mt-6">
         <Link href="/admin/productos" className="text-sm hover:underline">
           Volver a productos

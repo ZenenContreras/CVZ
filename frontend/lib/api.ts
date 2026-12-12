@@ -13,6 +13,8 @@ export type Product = {
   slug: string;
   description: string;
   price: number;
+  price_6: number | null;
+  price_12: number | null;
   available: boolean;
   active: boolean;
   code: string;

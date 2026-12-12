@@ -73,6 +73,13 @@ async function CategoryProducts({
   const categorySlug = child?.slug ?? slug;
   const minPrice = intFrom(query.min_price);
   const maxPrice = intFrom(query.max_price);
+  if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    return (
+      <p className="px-4 text-sm text-sold" role="alert">
+        El precio mínimo no puede ser mayor que el máximo.
+      </p>
+    );
+  }
   const products = await getProducts({
     category: categorySlug,
     page: pageFrom(query.page),

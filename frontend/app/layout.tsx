@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Geist } from "next/font/google";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
-import { CatalogSearch } from "@/components/catalog/CatalogSearch";
+import { ShopSearch } from "@/components/catalog/ShopSearch";
 import { Header } from "@/components/layout/Header";
 import "./globals.css";
 
@@ -23,7 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <CartProvider>
           <Header />
           <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
-            <CatalogSearch />
+            <ShopSearch />
           </Suspense>
           <Suspense fallback={<main>{children}</main>}>
             <ShopFrame>

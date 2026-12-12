@@ -39,7 +39,7 @@ func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64
 	if err != nil {
 		return model.Category{}, err
 	}
-	parentID, err = s.cleanParent(ctx, 0, parentID)
+	parentID, err = s.requireRootParent(ctx, 0, parentID)
 	if err != nil {
 		return model.Category{}, err
 	}
@@ -60,38 +60,35 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, paren
 	if id < 1 {
 		return model.ErrNotFound
 	}
-	parentID, err = s.cleanParent(ctx, id, parentID)
-	if err != nil {
-		return err
+	if parentID == nil || *parentID < 1 {
+		parentID = nil
+	} else {
+		parentID, err = s.requireRootParent(ctx, id, parentID)
+		if err != nil {
+			return err
+		}
 	}
 	return mapCategory(s.store.UpdateCategory(ctx, id, name, parentID))
 }
 
-func (s *Admin) cleanParent(ctx context.Context, id int64, parentID *int64) (*int64, error) {
+func (s *Admin) requireRootParent(ctx context.Context, id int64, parentID *int64) (*int64, error) {
 	if parentID == nil || *parentID < 1 {
-		return nil, nil
+		return nil, &model.StatusError{Status: 400, Msg: "Elige una categoría."}
 	}
 	if id > 0 && *parentID == id {
 		return nil, &model.StatusError{Status: 400, Msg: "Una categoría no puede quedar dentro de sí misma."}
 	}
-	current := *parentID
-	for hops := 0; hops < 100; hops++ {
-		if id > 0 && current == id {
-			return nil, &model.StatusError{Status: 400, Msg: "Una categoría no puede quedar dentro de una de sus subcategorías."}
+	parent, err := s.store.CategoryByID(ctx, *parentID)
+	if err != nil {
+		if errors.Is(err, model.ErrNotFound) {
+			return nil, &model.StatusError{Status: 400, Msg: "La categoría no existe."}
 		}
-		cat, err := s.store.CategoryByID(ctx, current)
-		if err != nil {
-			if errors.Is(err, model.ErrNotFound) {
-				return nil, &model.StatusError{Status: 400, Msg: "La categoría padre no existe."}
-			}
-			return nil, err
-		}
-		if cat.ParentID == nil {
-			return parentID, nil
-		}
-		current = *cat.ParentID
+		return nil, err
 	}
-	return nil, &model.StatusError{Status: 400, Msg: "La categoría padre no es válida."}
+	if parent.ParentID != nil {
+		return nil, &model.StatusError{Status: 400, Msg: "La subcategoría solo puede quedar dentro de una categoría."}
+	}
+	return parentID, nil
 }
 
 func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
@@ -236,6 +233,9 @@ func cleanProduct(in model.Product) (model.Product, error) {
 	if in.Price < 0 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "El precio no puede ser negativo."}
 	}
+	if err := cleanPriceTiers(&in); err != nil {
+		return model.Product{}, err
+	}
 	if in.MinQty < 1 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "El mínimo de compra debe ser 1 o más."}
 	}
@@ -243,6 +243,29 @@ func cleanProduct(in model.Product) (model.Product, error) {
 		in.CategoryID = nil
 	}
 	return in, nil
+}
+
+func cleanPriceTiers(in *model.Product) error {
+	if in.Price6 != nil {
+		if *in.Price6 < 0 {
+			return &model.StatusError{Status: 400, Msg: "El precio desde 6 no puede ser negativo."}
+		}
+		if *in.Price6 > in.Price {
+			return &model.StatusError{Status: 400, Msg: "El precio desde 6 no puede ser mayor que el precio base."}
+		}
+	}
+	if in.Price12 != nil {
+		if *in.Price12 < 0 {
+			return &model.StatusError{Status: 400, Msg: "El precio desde 12 no puede ser negativo."}
+		}
+		if *in.Price12 > in.Price {
+			return &model.StatusError{Status: 400, Msg: "El precio desde 12 no puede ser mayor que el precio base."}
+		}
+		if in.Price6 != nil && *in.Price12 > *in.Price6 {
+			return &model.StatusError{Status: 400, Msg: "El precio desde 12 no puede ser mayor que el de 6."}
+		}
+	}
+	return nil
 }
 
 func slugify(name string) string {

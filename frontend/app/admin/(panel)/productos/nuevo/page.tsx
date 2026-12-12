@@ -3,7 +3,6 @@ import Link from "next/link";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { saveProduct } from "@/lib/admin";
 import { getCategories } from "@/lib/api";
-import { flatCategories } from "@/lib/categories";
 
 export default function NewProductPage() {
   return (
@@ -14,7 +13,7 @@ export default function NewProductPage() {
 }
 
 async function NewProduct() {
-  const categories = flatCategories(await getCategories());
+  const categories = await getCategories();
   return (
     <section>
       <h1 className="mb-6 text-2xl font-semibold">Nuevo producto</h1>
