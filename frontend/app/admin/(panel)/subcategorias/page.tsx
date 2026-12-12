@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { CountedField } from "@/components/admin/CountedField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createSubcategory, deleteSubcategory, updateSubcategory } from "@/lib/admin";
@@ -11,7 +12,7 @@ export default function SubcategoriesPage({
   searchParams: Promise<{ error?: string; eliminar?: string }>;
 }) {
   return (
-    <Suspense fallback={<p>Cargando subcategorías…</p>}>
+    <Suspense fallback={<AdminSkeleton />}>
       <SubcategoryAdmin searchParams={searchParams} />
     </Suspense>
   );

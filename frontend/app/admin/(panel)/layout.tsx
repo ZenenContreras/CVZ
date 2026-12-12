@@ -5,7 +5,15 @@ import { requireAdmin } from "@/lib/admin-session";
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
-    <Suspense fallback={<p className="mx-auto max-w-6xl px-4 py-8">Cargando…</p>}>
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-6xl px-4 py-8" aria-busy="true">
+          <div className="mb-8 h-5 w-64 bg-stone-200" aria-hidden="true" />
+          <div className="h-8 w-48 bg-stone-200" aria-hidden="true" />
+          <div className="mt-6 h-40 bg-stone-200" aria-hidden="true" />
+        </div>
+      }
+    >
       <Panel>{children}</Panel>
     </Suspense>
   );

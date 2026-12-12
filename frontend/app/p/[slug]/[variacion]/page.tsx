@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { BackButton } from "@/components/catalog/BackButton";
+import { ProductSkeleton } from "@/components/catalog/ProductSkeleton";
 import { ProductBuy } from "@/components/cart/ProductBuy";
 import { getProduct } from "@/lib/api";
 
@@ -10,7 +11,7 @@ export default function VariantPage({
   params: Promise<{ slug: string; variacion: string }>;
 }) {
   return (
-    <Suspense fallback={<p className="px-4 py-8 text-sm">Cargando producto…</p>}>
+    <Suspense fallback={<ProductSkeleton />}>
       <VariantDetail params={params} />
     </Suspense>
   );

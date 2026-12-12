@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { VariantManager } from "@/components/admin/VariantManager";
 import { saveProduct } from "@/lib/admin";
@@ -9,7 +10,7 @@ import { getCategories } from "@/lib/api";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <Suspense fallback={<p>Cargando producto…</p>}>
+    <Suspense fallback={<AdminSkeleton />}>
       <EditProduct params={params} />
     </Suspense>
   );

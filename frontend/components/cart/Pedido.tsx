@@ -32,7 +32,18 @@ export function Pedido() {
     setShown(true);
   }, []);
 
-  if (!shown || !ready) return <p className="mx-auto max-w-6xl px-4 py-8 text-sm">Cargando pedido…</p>;
+  if (!shown || !ready) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-16" aria-busy="true">
+        <div className="h-5 w-20 bg-line" aria-hidden="true" />
+        <div className="mt-6 h-8 w-40 bg-line" aria-hidden="true" />
+        <div className="mt-8 space-y-6 border-t border-line pt-5">
+          <div className="h-20 bg-line" aria-hidden="true" />
+          <div className="h-20 bg-line" aria-hidden="true" />
+        </div>
+      </div>
+    );
+  }
 
   if (lines.length === 0) {
     return (
@@ -90,7 +101,7 @@ export function Pedido() {
                   <p className={group.code ? "mt-1 font-medium" : "font-medium"}>{sample.name}</p>
                   {group.qty < group.min ? (
                     <p className="mt-1 text-sm text-sold">
-                      Mínimo {group.min} unidades. Llevas {group.qty}. Faltan {group.min - group.qty}.
+                      Llevas {group.qty} de {group.min}. Falta {group.min - group.qty} para el mínimo.
                     </p>
                   ) : null}
                   {groupHint ? (
@@ -111,7 +122,7 @@ export function Pedido() {
                       title={shared && cartLine.variant ? cartLine.variant : lineLabel(cartLine)}
                       href={variantPath(cartLine.slug, cartLine.variant)}
                       floor={shared ? 1 : cartLine.min_qty && cartLine.min_qty > 0 ? cartLine.min_qty : 1}
-                      showMin={!shared && (cartLine.min_qty ?? 1) > 1}
+                      showMin={!shared && group.qty < group.min && (cartLine.min_qty ?? 1) > 1}
                       showHint={!shared}
                       onQty={setQty}
                       onRemove={remove}
@@ -321,7 +332,11 @@ function LineRow({
               </span>
             ) : null}
           </p>
-          {showMin ? <p className="mt-1 text-sm">Mínimo {line.min_qty} unidades</p> : null}
+          {showMin ? (
+            <p className="mt-1 text-sm text-sold">
+              Llevas {groupQty} de {line.min_qty}. Falta {(line.min_qty ?? 1) - groupQty} para el mínimo.
+            </p>
+          ) : null}
           <div className="mt-4 flex items-center">
             <div className="flex items-center border border-line">
               <button

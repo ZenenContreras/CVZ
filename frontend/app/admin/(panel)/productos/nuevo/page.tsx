@@ -1,12 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { saveProduct } from "@/lib/admin";
 import { getCategories } from "@/lib/api";
 
 export default function NewProductPage() {
   return (
-    <Suspense fallback={<p>Cargando formulario…</p>}>
+    <Suspense fallback={<AdminSkeleton />}>
       <NewProduct />
     </Suspense>
   );

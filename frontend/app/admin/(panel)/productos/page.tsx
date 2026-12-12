@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductFilters } from "@/components/admin/ProductFilters";
 import { Pagination } from "@/components/catalog/Pagination";
 import { formatCOP, getCategories, pageFrom, textFrom } from "@/lib/api";
@@ -12,7 +13,7 @@ export default function ProductsPage({
   searchParams: Promise<{ page?: string; categoria?: string; q?: string }>;
 }) {
   return (
-    <Suspense fallback={<p>Cargando productos…</p>}>
+    <Suspense fallback={<AdminSkeleton />}>
       <ProductAdmin searchParams={searchParams} />
     </Suspense>
   );

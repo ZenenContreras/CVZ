@@ -13,7 +13,12 @@ export function ProductCard({ product }: { product: Product }) {
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col gap-2">
-        {product.code ? <p className="text-sm tabular-nums">{product.code}</p> : null}
+        {product.code || min > 0 ? (
+          <p className="flex items-baseline justify-between gap-3 text-sm tabular-nums">
+            <span>{product.code || null}</span>
+            {min > 0 ? <span>Min {min} u</span> : null}
+          </p>
+        ) : null}
         <h2 className="text-base font-medium leading-6">
           <Link href={`/p/${product.slug}`} className="hover:underline">
             {product.name}
@@ -26,9 +31,8 @@ export function ProductCard({ product }: { product: Product }) {
         {product.price_12 != null ? (
           <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)} c/u</p>
         ) : null}
-        {min > 0 ? <p className="text-sm tabular-nums">Min {min}</p> : null}
         <div className="mt-auto pt-3">
-          <AddButton product={product} />
+          <AddButton product={{ ...product, mix: true }} />
         </div>
       </div>
     </article>

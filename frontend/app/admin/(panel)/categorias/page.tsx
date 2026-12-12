@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { CountedField } from "@/components/admin/CountedField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createCategory, updateCategory } from "@/lib/admin";
@@ -10,7 +11,7 @@ export default function CategoriesPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<p>Cargando categorías…</p>}>
+    <Suspense fallback={<AdminSkeleton />}>
       <CategoryAdmin searchParams={searchParams} />
     </Suspense>
   );
