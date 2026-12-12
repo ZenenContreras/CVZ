@@ -17,9 +17,12 @@ function categoryID(formData: FormData) {
 }
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const username = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
-  if (!(await startSession(password))) return { error: "Contraseña incorrecta." };
-  redirect("/admin/productos");
+  if (!(await startSession(username, password))) {
+    return { error: "Usuario o contraseña incorrectos." };
+  }
+  return { error: "", ok: true };
 }
 
 export async function logout() {
@@ -34,10 +37,15 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   if (!Number.isInteger(price) || price < 0) {
     return { error: "El precio tiene que ser un entero en pesos, cero o más." };
   }
+  const minQty = Number(formData.get("min_qty"));
+  if (!Number.isInteger(minQty) || minQty < 1) {
+    return { error: "El mínimo de compra debe ser 1 o más." };
+  }
   const body = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
     price,
+    min_qty: minQty,
     available: checked(formData, "available"),
     active: checked(formData, "active"),
     category_id: categoryID(formData),
@@ -57,9 +65,17 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   redirect("/admin/productos");
 }
 
+function parentID(formData: FormData) {
+  const raw = String(formData.get("parent_id") ?? "");
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
 export async function createCategory(formData: FormData) {
   const res = await adminSend("/api/admin/categories", "POST", {
     name: String(formData.get("name") ?? ""),
+    parent_id: parentID(formData),
   });
   if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
   redirect("/admin/categorias");
@@ -69,6 +85,7 @@ export async function updateCategory(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
     name: String(formData.get("name") ?? ""),
+    parent_id: parentID(formData),
   });
   if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
   redirect("/admin/categorias");

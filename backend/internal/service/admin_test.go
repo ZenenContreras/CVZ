@@ -3,6 +3,7 @@ package service
 import (
 	"testing"
 
+	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -42,5 +43,19 @@ func TestBlockCategoryDelete(t *testing.T) {
 	}
 	if err := blockCategoryDelete(0, 0); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCleanProductMinQty(t *testing.T) {
+	_, err := cleanProduct(model.Product{Name: "Cuaderno", MinQty: 0})
+	if err == nil {
+		t.Fatal("min_qty 0 should fail")
+	}
+	got, err := cleanProduct(model.Product{Name: "Cuaderno", MinQty: 6})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.MinQty != 6 {
+		t.Fatalf("min_qty: %d", got.MinQty)
 	}
 }

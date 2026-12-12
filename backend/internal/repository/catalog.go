@@ -67,6 +67,19 @@ func (r *Catalog) CategoryBySlug(ctx context.Context, slug string) (model.Catego
 	return c, err
 }
 
+func (r *Catalog) CategoryByID(ctx context.Context, id int64) (model.Category, error) {
+	row := r.pool.QueryRow(ctx, `
+		SELECT id, parent_id, name, slug, position
+		FROM categories
+		WHERE id = $1
+	`, id)
+	c, err := scanCategory(row)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.Category{}, model.ErrNotFound
+	}
+	return c, err
+}
+
 func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT id, parent_id, name, slug, position
@@ -90,10 +103,14 @@ func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.
 	return out, rows.Err()
 }
 
-func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern string, limit, offset int) ([]model.Product, int, error) {
+func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
 	// shortcut: ILIKE del nombre recorre la categoría; con decenas de miles, índice trigram.
-	const match = `p.active AND ($1 = '' OR p.category_id IN (SELECT id FROM branch)) AND ($2 = '' OR lower(p.code) = lower($2) OR p.code ILIKE $3 ESCAPE '\' OR p.name ILIKE $3 ESCAPE '\')`
+	const match = `p.active
+		AND ($1 = '' OR p.category_id IN (SELECT id FROM branch))
+		AND ($2 = '' OR lower(p.code) = lower($2) OR p.code ILIKE $3 ESCAPE '\' OR p.name ILIKE $3 ESCAPE '\')
+		AND ($4::bigint IS NULL OR p.price >= $4)
+		AND ($5::bigint IS NULL OR p.price <= $5)`
 	var total int
 	err := r.pool.QueryRow(ctx, `
 		WITH RECURSIVE branch AS (
@@ -102,7 +119,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
 		SELECT count(*) FROM products p
-		WHERE `+match, categorySlug, query, pattern).Scan(&total)
+		WHERE `+match, categorySlug, query, pattern, minPrice, maxPrice).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -113,12 +130,12 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			UNION ALL
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
-		SELECT p.id, p.category_id, p.name, p.slug, p.description, p.price, p.available, p.active, p.code, p.image
+		SELECT p.id, p.category_id, p.name, p.slug, p.description, p.price, p.available, p.active, p.code, p.image, p.min_qty
 		FROM products p
 		WHERE `+match+`
 		ORDER BY ($2 <> '' AND lower(p.code) = lower($2)) DESC, p.id
-		LIMIT $4 OFFSET $5
-	`, categorySlug, query, pattern, limit, offset)
+		LIMIT $6 OFFSET $7
+	`, categorySlug, query, pattern, minPrice, maxPrice, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -137,7 +154,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 
 func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, name, slug, description, price, available, active, code, image
+		SELECT id, category_id, name, slug, description, price, available, active, code, image, min_qty
 		FROM products
 		WHERE slug = $1 AND active
 	`, slug))
@@ -149,7 +166,7 @@ func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product
 
 func scanProduct(row scanner) (model.Product, error) {
 	var p model.Product
-	err := row.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Available, &p.Active, &p.Code, &p.Image)
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Available, &p.Active, &p.Code, &p.Image, &p.MinQty)
 	return p, err
 }
 
@@ -170,16 +187,16 @@ func (r *Catalog) DeleteCategory(ctx context.Context, id int64) error {
 	return nil
 }
 
-func (r *Catalog) InsertCategory(ctx context.Context, name, slug string) (model.Category, error) {
+func (r *Catalog) InsertCategory(ctx context.Context, name, slug string, parentID *int64) (model.Category, error) {
 	return scanCategory(r.pool.QueryRow(ctx, `
-		INSERT INTO categories (name, slug, position)
-		VALUES ($1, $2, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))
+		INSERT INTO categories (name, slug, parent_id, position)
+		VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))
 		RETURNING id, parent_id, name, slug, position
-	`, name, slug))
+	`, name, slug, parentID))
 }
 
-func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE categories SET name = $2 WHERE id = $1`, id, name)
+func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE categories SET name = $2, parent_id = $3 WHERE id = $1`, id, name, parentID)
 	if err != nil {
 		return err
 	}
@@ -191,19 +208,19 @@ func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string) err
 
 func (r *Catalog) InsertProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	return scanProduct(r.pool.QueryRow(ctx, `
-		INSERT INTO products (category_id, name, slug, description, price, available, active, code)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-		RETURNING id, category_id, name, slug, description, price, available, active, code, image
-	`, p.CategoryID, p.Name, p.Slug, p.Description, p.Price, p.Available, p.Active, p.Code))
+		INSERT INTO products (category_id, name, slug, description, price, available, active, code, min_qty)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		RETURNING id, category_id, name, slug, description, price, available, active, code, image, min_qty
+	`, p.CategoryID, p.Name, p.Slug, p.Description, p.Price, p.Available, p.Active, p.Code, p.MinQty))
 }
 
 func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	out, err := scanProduct(r.pool.QueryRow(ctx, `
 		UPDATE products
-		SET category_id = $2, name = $3, description = $4, price = $5, available = $6, active = $7, code = $8
+		SET category_id = $2, name = $3, description = $4, price = $5, available = $6, active = $7, code = $8, min_qty = $9
 		WHERE id = $1
-		RETURNING id, category_id, name, slug, description, price, available, active, code, image
-	`, p.ID, p.CategoryID, p.Name, p.Description, p.Price, p.Available, p.Active, p.Code))
+		RETURNING id, category_id, name, slug, description, price, available, active, code, image, min_qty
+	`, p.ID, p.CategoryID, p.Name, p.Description, p.Price, p.Available, p.Active, p.Code, p.MinQty))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Product{}, model.ErrNotFound
 	}
@@ -212,7 +229,7 @@ func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Pro
 
 func (r *Catalog) ProductByID(ctx context.Context, id int64) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, name, slug, description, price, available, active, code, image
+		SELECT id, category_id, name, slug, description, price, available, active, code, image, min_qty
 		FROM products
 		WHERE id = $1
 	`, id))
@@ -239,7 +256,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 	}
 
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, category_id, name, slug, description, price, available, active, code, image
+		SELECT id, category_id, name, slug, description, price, available, active, code, image, min_qty
 		FROM products
 	`+where+`
 		ORDER BY ($3 <> '' AND lower(code) = lower($3)) DESC, id DESC

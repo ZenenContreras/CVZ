@@ -37,6 +37,17 @@ async function CategoryAdmin({
       ) : null}
       <form action={createCategory} className="mb-8 flex flex-wrap items-end gap-3">
         <CountedField label="Nueva categoría" name="name" max={120} required />
+        <label className="block">
+          <span className="text-sm">Dentro de</span>
+          <select name="parent_id" defaultValue="" className="mt-1 block rounded border border-stone-300 px-3 py-2">
+            <option value="">Raíz</option>
+            {categories.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.label}
+              </option>
+            ))}
+          </select>
+        </label>
         <button type="submit" className="rounded bg-stone-900 px-4 py-2 text-white">
           Crear
         </button>
@@ -47,15 +58,32 @@ async function CategoryAdmin({
         <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
           {categories.map((category) => (
             <li key={category.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <form action={updateCategory} className="flex flex-wrap items-center gap-2">
+              <form action={updateCategory} className="flex flex-wrap items-end gap-2">
                 <input type="hidden" name="id" value={category.id} />
                 <CountedField
-                  label={`Nombre de ${category.name}`}
+                  label={`Nombre de ${category.label}`}
                   name="name"
                   max={120}
                   required
                   defaultValue={category.name}
                 />
+                <label className="block">
+                  <span className="text-sm">Dentro de</span>
+                  <select
+                    name="parent_id"
+                    defaultValue={category.parent_id ?? ""}
+                    className="mt-1 block rounded border border-stone-300 px-3 py-2"
+                  >
+                    <option value="">Raíz</option>
+                    {categories
+                      .filter((option) => option.id !== category.id)
+                      .map((option) => (
+                        <option key={option.id} value={option.id}>
+                          {option.label}
+                        </option>
+                      ))}
+                  </select>
+                </label>
                 <button type="submit" className="text-sm hover:underline">
                   Guardar
                 </button>

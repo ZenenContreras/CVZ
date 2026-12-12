@@ -118,12 +118,13 @@ func (h *Admin) updateProduct(w http.ResponseWriter, r *http.Request) {
 
 func (h *Admin) createCategory(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Name string `json:"name"`
+		Name     string `json:"name"`
+		ParentID *int64 `json:"parent_id"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	category, err := h.svc.CreateCategory(r.Context(), body.Name)
+	category, err := h.svc.CreateCategory(r.Context(), body.Name, body.ParentID)
 	if err != nil {
 		fail(w, r, err)
 		return
@@ -137,12 +138,13 @@ func (h *Admin) updateCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name string `json:"name"`
+		Name     string `json:"name"`
+		ParentID *int64 `json:"parent_id"`
 	}
 	if !decode(w, r, &body) {
 		return
 	}
-	if err := h.svc.UpdateCategory(r.Context(), id, body.Name); err != nil {
+	if err := h.svc.UpdateCategory(r.Context(), id, body.Name, body.ParentID); err != nil {
 		fail(w, r, err)
 		return
 	}

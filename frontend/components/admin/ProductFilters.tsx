@@ -8,7 +8,7 @@ export function ProductFilters({
   categoria,
   q,
 }: {
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; label?: string }[];
   categoria: string;
   q: string;
 }) {
@@ -45,7 +45,7 @@ export function ProductFilters({
           <option value="sin">Sin categoría</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.label ?? category.name}
             </option>
           ))}
         </select>

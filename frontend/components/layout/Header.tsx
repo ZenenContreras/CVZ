@@ -14,6 +14,9 @@ export function Header() {
         <Link href="/admin" className="shrink-0 text-sm">
           Admin
         </Link>
+        <Link href="/pedido" className="shrink-0" aria-label="Pedido">
+          <CartIcon />
+        </Link>
       </div>
     </header>
   );
@@ -35,6 +38,16 @@ function Seal() {
       >
         CVZ
       </text>
+    </svg>
+  );
+}
+
+function CartIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+      <path d="M3.5 5.5h1.8l1.4 9.2h10.4l1.6-6.8H7.2" />
+      <circle cx="9.2" cy="18.2" r="1.2" />
+      <circle cx="16.2" cy="18.2" r="1.2" />
     </svg>
   );
 }

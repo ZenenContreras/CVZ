@@ -10,6 +10,14 @@ export type OrderLine = {
   qty: number;
 };
 
+export type Delivery = {
+  city: string;
+  address: string;
+  neighborhood: string;
+  phone: string;
+  notes?: string;
+};
+
 export function formatCOP(price: number) {
   return new Intl.NumberFormat("es-CO", {
     style: "currency",
@@ -25,13 +33,13 @@ export function orderTotal(lines: OrderLine[]) {
 export function orderMessage(input: {
   lines: OrderLine[];
   fulfillment: "pickup" | "delivery";
-  address?: string;
+  delivery?: Delivery;
 }) {
   const lines = input.lines.filter((line) => line.qty > 0);
   const head =
     input.fulfillment === "pickup"
       ? ["Recoger en tienda", STORE.address, STORE.hours]
-      : [`Domicilio: ${(input.address ?? "").trim()}`];
+      : deliveryHead(input.delivery);
   return [
     "Pedido CVZ",
     ...head,
@@ -40,6 +48,23 @@ export function orderMessage(input: {
     "",
     `Total: ${formatCOP(orderTotal(lines))}`,
   ].join("\n");
+}
+
+function deliveryHead(delivery?: Delivery) {
+  const city = (delivery?.city ?? "").trim();
+  const address = (delivery?.address ?? "").trim();
+  const neighborhood = (delivery?.neighborhood ?? "").trim();
+  const phone = (delivery?.phone ?? "").trim();
+  const notes = (delivery?.notes ?? "").trim();
+  const head = [
+    "Domicilio",
+    `Ciudad: ${city}`,
+    `Dirección: ${address}`,
+    `Barrio: ${neighborhood}`,
+    `Teléfono: ${phone}`,
+  ];
+  if (notes) head.push(`Notas: ${notes}`);
+  return head;
 }
 
 export function whatsappURL(message: string) {

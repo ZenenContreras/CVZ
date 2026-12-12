@@ -31,6 +31,7 @@ type Product struct {
 	Active      bool   `json:"active"`
 	Code        string `json:"code"`
 	Image       string `json:"image"`
+	MinQty      int    `json:"min_qty"`
 }
 
 type ProductPage struct {

@@ -11,9 +11,10 @@ export type CartLine = {
   name: string;
   price: number;
   qty: number;
+  min_qty?: number;
 };
 
-type Addable = { id: number; slug: string; name: string; price: number };
+type Addable = { id: number; slug: string; name: string; price: number; min_qty?: number };
 
 type Cart = {
   lines: CartLine[];
@@ -55,25 +56,44 @@ export function CartProvider({ children }: { children: ReactNode }) {
     ready,
     count: lines.reduce((sum, line) => sum + line.qty, 0),
     total: orderTotal(lines),
-    add(product, qty = 1) {
-      const amount = Number.isInteger(qty) && qty > 0 ? qty : 1;
+    add(product, qty) {
+      const min = product.min_qty && product.min_qty > 0 ? product.min_qty : 1;
+      const amount = Number.isInteger(qty) && qty !== undefined && qty > 0 ? qty : min;
       const prev = parse(readStorage());
       const index = prev.findIndex((line) => line.id === product.id);
       if (index === -1) {
         write([
           ...prev,
-          { id: product.id, slug: product.slug, name: product.name, price: product.price, qty: amount },
+          {
+            id: product.id,
+            slug: product.slug,
+            name: product.name,
+            price: product.price,
+            qty: Math.max(amount, min),
+            min_qty: min,
+          },
         ]);
         return;
       }
       const next = prev.slice();
       const current = next[index];
-      next[index] = { ...current, qty: current.qty + amount };
+      next[index] = {
+        ...current,
+        qty: current.qty + amount,
+        min_qty: min,
+      };
       write(next);
     },
     setQty(id, qty) {
       if (!Number.isInteger(qty) || qty < 1) return;
-      write(parse(readStorage()).map((line) => (line.id === id ? { ...line, qty } : line)));
+      write(
+        parse(readStorage()).map((line) => {
+          if (line.id !== id) return line;
+          const min = line.min_qty && line.min_qty > 0 ? line.min_qty : 1;
+          if (qty < min) return line;
+          return { ...line, qty };
+        }),
+      );
     },
     remove(id) {
       write(parse(readStorage()).filter((line) => line.id !== id));

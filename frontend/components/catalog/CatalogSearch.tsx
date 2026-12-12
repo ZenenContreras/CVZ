@@ -1,13 +1,11 @@
 "use client";
 
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 
 export function CatalogSearch() {
-  const path = usePathname() || "/";
   const params = useSearchParams();
-  const action = path.startsWith("/c/") ? path : "/";
   return (
-    <form action={action} method="get" className="border-b border-line bg-paper">
+    <form action="/buscar" method="get" className="border-b border-line bg-paper">
       <div className="mx-auto max-w-6xl px-4 py-3">
         <label className="block">
           <span className="sr-only">Buscar por código o nombre</span>

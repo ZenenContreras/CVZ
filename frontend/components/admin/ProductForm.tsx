@@ -13,7 +13,7 @@ export function ProductForm({
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   product?: Product;
-  categories: { id: number; name: string }[];
+  categories: { id: number; name: string; label?: string }[];
 }) {
   const [state, formAction, pending] = useActionState(action, { error: "" });
   return (
@@ -30,6 +30,18 @@ export function ProductForm({
       />
       <PriceField defaultValue={product?.price} />
       <label className="block">
+        <span className="text-sm">Mínimo de compra</span>
+        <input
+          name="min_qty"
+          type="number"
+          min={1}
+          step={1}
+          required
+          defaultValue={product?.min_qty ?? 1}
+          className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
+        />
+      </label>
+      <label className="block">
         <span className="text-sm">Categoría</span>
         <select
           name="category_id"
@@ -39,7 +51,7 @@ export function ProductForm({
           <option value="">Sin categoría</option>
           {categories.map((category) => (
             <option key={category.id} value={category.id}>
-              {category.name}
+              {category.label ?? category.name}
             </option>
           ))}
         </select>

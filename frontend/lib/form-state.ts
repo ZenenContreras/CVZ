@@ -1,1 +1,1 @@
-export type FormState = { error: string };
+export type FormState = { error: string; ok?: boolean };

@@ -31,7 +31,7 @@ async function ProductAdmin({
     getAdminProducts({ categoria, page: pageFrom(query.page), q }),
   ]);
   const flat = flatCategories(categories);
-  const names = new Map(flat.map((category) => [category.id, category.name]));
+  const names = new Map(flat.map((category) => [category.id, category.label]));
 
   return (
     <section>

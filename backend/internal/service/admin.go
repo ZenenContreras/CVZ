@@ -13,10 +13,11 @@ import (
 
 type AdminStore interface {
 	CountProductsInCategory(ctx context.Context, id int64) (int, error)
+	CategoryByID(ctx context.Context, id int64) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
 	DeleteCategory(ctx context.Context, id int64) error
-	InsertCategory(ctx context.Context, name, slug string) (model.Category, error)
-	UpdateCategory(ctx context.Context, id int64, name string) error
+	InsertCategory(ctx context.Context, name, slug string, parentID *int64) (model.Category, error)
+	UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
@@ -33,21 +34,25 @@ func NewAdmin(store AdminStore, images string) *Admin {
 	return &Admin{store: store, images: images}
 }
 
-func (s *Admin) CreateCategory(ctx context.Context, name string) (model.Category, error) {
+func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64) (model.Category, error) {
 	name, err := cleanName(name)
+	if err != nil {
+		return model.Category{}, err
+	}
+	parentID, err = s.cleanParent(ctx, 0, parentID)
 	if err != nil {
 		return model.Category{}, err
 	}
 	var saved model.Category
 	err = trySlugs(slugify(name), func(slug string) error {
 		var insertErr error
-		saved, insertErr = s.store.InsertCategory(ctx, name, slug)
+		saved, insertErr = s.store.InsertCategory(ctx, name, slug, parentID)
 		return insertErr
 	})
-	return saved, err
+	return saved, mapCategory(err)
 }
 
-func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string) error {
+func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error {
 	name, err := cleanName(name)
 	if err != nil {
 		return err
@@ -55,7 +60,38 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string) error
 	if id < 1 {
 		return model.ErrNotFound
 	}
-	return s.store.UpdateCategory(ctx, id, name)
+	parentID, err = s.cleanParent(ctx, id, parentID)
+	if err != nil {
+		return err
+	}
+	return mapCategory(s.store.UpdateCategory(ctx, id, name, parentID))
+}
+
+func (s *Admin) cleanParent(ctx context.Context, id int64, parentID *int64) (*int64, error) {
+	if parentID == nil || *parentID < 1 {
+		return nil, nil
+	}
+	if id > 0 && *parentID == id {
+		return nil, &model.StatusError{Status: 400, Msg: "Una categoría no puede quedar dentro de sí misma."}
+	}
+	current := *parentID
+	for hops := 0; hops < 100; hops++ {
+		if id > 0 && current == id {
+			return nil, &model.StatusError{Status: 400, Msg: "Una categoría no puede quedar dentro de una de sus subcategorías."}
+		}
+		cat, err := s.store.CategoryByID(ctx, current)
+		if err != nil {
+			if errors.Is(err, model.ErrNotFound) {
+				return nil, &model.StatusError{Status: 400, Msg: "La categoría padre no existe."}
+			}
+			return nil, err
+		}
+		if cat.ParentID == nil {
+			return parentID, nil
+		}
+		current = *cat.ParentID
+	}
+	return nil, &model.StatusError{Status: 400, Msg: "La categoría padre no es válida."}
 }
 
 func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
@@ -199,6 +235,9 @@ func cleanProduct(in model.Product) (model.Product, error) {
 	}
 	if in.Price < 0 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "El precio no puede ser negativo."}
+	}
+	if in.MinQty < 1 {
+		return model.Product{}, &model.StatusError{Status: 400, Msg: "El mínimo de compra debe ser 1 o más."}
 	}
 	if in.CategoryID != nil && *in.CategoryID < 1 {
 		in.CategoryID = nil

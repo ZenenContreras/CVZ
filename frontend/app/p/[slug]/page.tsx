@@ -18,6 +18,8 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
   // shortcut: notFound() after Suspense keeps HTTP 200 and Next adds noindex; a real 404 status needs cacheComponents off.
   if (!product) notFound();
 
+  const min = product.min_qty > 1 ? product.min_qty : 0;
+
   return (
     <article className="mx-auto max-w-3xl px-4 pt-6 pb-28">
       <BackButton />
@@ -30,6 +32,7 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
       <h1 className="mt-8 text-4xl font-medium tracking-tight">{product.name}</h1>
       {product.code ? <p className="mt-3 text-sm tabular-nums">Código {product.code}</p> : null}
       <p className="mt-4 text-3xl tabular-nums">{formatCOP(product.price)}</p>
+      {min > 0 ? <p className="mt-3 text-sm">Mínimo {min} unidades</p> : null}
       <p className={`mt-3 text-sm ${product.available ? "" : "text-sold"}`}>
         {product.available ? "Disponible" : "Agotado"}
       </p>
@@ -44,6 +47,7 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
           name: product.name,
           price: product.price,
           available: product.available,
+          min_qty: product.min_qty,
         }}
       />
     </article>

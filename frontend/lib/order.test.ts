@@ -12,7 +12,7 @@ test("el total multiplica precio por cantidad", () => {
   );
 });
 
-test("recoger nombra la tienda y domicilio usa la dirección escrita", () => {
+test("recoger nombra la tienda y domicilio usa los campos escritos", () => {
   const lines = [{ name: "Cuaderno", price: 4200, qty: 2 }];
   const pickup = orderMessage({ lines, fulfillment: "pickup" });
   assert.match(pickup, /Recoger en tienda/);
@@ -24,8 +24,19 @@ test("recoger nombra la tienda y domicilio usa la dirección escrita", () => {
   const delivery = orderMessage({
     lines,
     fulfillment: "delivery",
-    address: "  Calle 12  ",
+    delivery: {
+      city: "Valledupar",
+      address: "  Calle 12  ",
+      neighborhood: "Centro",
+      phone: "3001234567",
+      notes: "Timbre roto",
+    },
   });
-  assert.match(delivery, /Domicilio: Calle 12/);
+  assert.match(delivery, /Domicilio/);
+  assert.match(delivery, /Ciudad: Valledupar/);
+  assert.match(delivery, /Dirección: Calle 12/);
+  assert.match(delivery, /Barrio: Centro/);
+  assert.match(delivery, /Teléfono: 3001234567/);
+  assert.match(delivery, /Notas: Timbre roto/);
   assert.doesNotMatch(delivery, /Recoger en tienda/);
 });

@@ -17,6 +17,7 @@ export type Product = {
   active: boolean;
   code: string;
   image: string;
+  min_qty: number;
 };
 
 export type ProductPage = {
@@ -55,10 +56,28 @@ export function textFrom(value: string | string[] | undefined) {
   return raw?.trim() ?? "";
 }
 
-export function getProducts(opts: { category?: string; page?: number; pageSize?: number; q?: string } = {}) {
+export function intFrom(value: string | string[] | undefined) {
+  const raw = textFrom(value);
+  if (!raw) return undefined;
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : undefined;
+}
+
+export function getProducts(
+  opts: {
+    category?: string;
+    page?: number;
+    pageSize?: number;
+    q?: string;
+    minPrice?: number;
+    maxPrice?: number;
+  } = {},
+) {
   const q = new URLSearchParams();
   if (opts.category) q.set("category", opts.category);
   if (opts.q) q.set("q", opts.q);
+  if (opts.minPrice !== undefined) q.set("min_price", String(opts.minPrice));
+  if (opts.maxPrice !== undefined) q.set("max_price", String(opts.maxPrice));
   if (opts.page && opts.page > 1) q.set("page", String(opts.page));
   if (opts.pageSize && opts.pageSize !== 24) q.set("page_size", String(opts.pageSize));
   const qs = q.toString();

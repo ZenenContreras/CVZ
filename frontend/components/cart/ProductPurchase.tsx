@@ -7,10 +7,18 @@ import { useCart } from "@/components/cart/CartProvider";
 export function ProductPurchase({
   product,
 }: {
-  product: { id: number; slug: string; name: string; price: number; available: boolean };
+  product: {
+    id: number;
+    slug: string;
+    name: string;
+    price: number;
+    available: boolean;
+    min_qty?: number;
+  };
 }) {
   const { add, count } = useCart();
-  const [qty, setQty] = useState(1);
+  const min = product.min_qty && product.min_qty > 0 ? product.min_qty : 1;
+  const [qty, setQty] = useState(min);
   const [shown, setShown] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -25,8 +33,8 @@ export function ProductPurchase({
             type="button"
             className="h-11 w-11 text-lg"
             aria-label="Quitar uno"
-            disabled={!product.available || qty <= 1}
-            onClick={() => setQty((current) => Math.max(1, current - 1))}
+            disabled={!product.available || qty <= min}
+            onClick={() => setQty((current) => Math.max(min, current - 1))}
           >
             −
           </button>

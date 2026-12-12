@@ -32,6 +32,7 @@ services:
     build: ./frontend
     environment:
       API_URL: http://api:8080
+      ADMIN_USER: cvz
       ADMIN_PASSWORD: cvz
       HOSTNAME: "0.0.0.0"
     depends_on:

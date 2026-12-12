@@ -10,10 +10,10 @@ export function Hero() {
           Mayorista de hogar, belleza y variedades. Galería, Valledupar.
         </p>
         <a
-          href="#departamentos"
+          href="#categorias"
           className="mt-8 inline-flex h-12 w-fit items-center bg-paper px-6 text-sm font-medium text-ink"
         >
-          Ver departamentos
+          Ver categorías
         </a>
       </div>
     </section>

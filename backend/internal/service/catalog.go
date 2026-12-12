@@ -11,7 +11,7 @@ type CatalogStore interface {
 	ListCategories(ctx context.Context) ([]model.Category, error)
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
-	ListProducts(ctx context.Context, categorySlug, query, pattern string, limit, offset int) ([]model.Product, int, error)
+	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 }
 
@@ -47,13 +47,16 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 	return cat, nil
 }
 
-func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, page, pageSize int) (model.ProductPage, error) {
+func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
 	query, err := NormalizeQuery(rawQuery)
 	if err != nil {
 		return model.ProductPage{}, err
 	}
+	if err := checkPriceRange(minPrice, maxPrice); err != nil {
+		return model.ProductPage{}, err
+	}
 	page, pageSize = normalizePage(page, pageSize)
-	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), minPrice, maxPrice, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}
@@ -61,6 +64,19 @@ func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, p
 		items = []model.Product{}
 	}
 	return model.ProductPage{Items: items, Total: total, Page: page, PageSize: pageSize}, nil
+}
+
+func checkPriceRange(minPrice, maxPrice *int64) error {
+	if minPrice != nil && *minPrice < 0 {
+		return &model.StatusError{Status: 400, Msg: "El precio mínimo no puede ser negativo."}
+	}
+	if maxPrice != nil && *maxPrice < 0 {
+		return &model.StatusError{Status: 400, Msg: "El precio máximo no puede ser negativo."}
+	}
+	if minPrice != nil && maxPrice != nil && *minPrice > *maxPrice {
+		return &model.StatusError{Status: 400, Msg: "El precio mínimo no puede ser mayor que el máximo."}
+	}
+	return nil
 }
 
 func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, error) {

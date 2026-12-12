@@ -3,6 +3,7 @@ import { formatCOP, type Product } from "@/lib/api";
 import { AddButton } from "@/components/cart/AddButton";
 
 export function ProductCard({ product }: { product: Product }) {
+  const min = product.min_qty > 1 ? product.min_qty : 0;
   return (
     <article className="flex h-full flex-col">
       {product.image ? (
@@ -19,6 +20,7 @@ export function ProductCard({ product }: { product: Product }) {
           </Link>
         </h2>
         <p className="text-base tabular-nums">{formatCOP(product.price)}</p>
+        {min > 0 ? <p className="text-sm">Mínimo {min} unidades</p> : null}
         <p className={`text-sm ${product.available ? "" : "text-sold"}`}>
           {product.available ? "Disponible" : "Agotado"}
         </p>

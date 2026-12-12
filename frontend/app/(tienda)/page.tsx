@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Hero } from "@/components/catalog/Hero";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
-import { CatalogSection } from "@/components/catalog/CatalogSection";
-import { getCategories, getProducts, pageFrom, textFrom, type Category } from "@/lib/api";
+import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
+import { getCategories, getProducts, textFrom, type Category } from "@/lib/api";
 
 export default function Home({
   searchParams,
@@ -13,7 +14,7 @@ export default function Home({
   return (
     <>
       <Hero />
-      <Suspense fallback={<p className="px-4 py-10 text-sm">Cargando productos…</p>}>
+      <Suspense fallback={<HomeSkeleton />}>
         <HomeBody searchParams={searchParams} />
       </Suspense>
     </>
@@ -28,57 +29,60 @@ async function HomeBody({
   const query = await searchParams;
   const q = textFrom(query.q);
   if (q) {
-    const products = await getProducts({ q, page: pageFrom(query.page) });
-    return (
-      <CatalogSection
-        title={`Resultados de “${q}”`}
-        products={products}
-        path="/"
-        query={{ q }}
-      />
-    );
+    const params = new URLSearchParams({ q });
+    if (query.page) params.set("page", Array.isArray(query.page) ? query.page[0] : query.page);
+    redirect(`/buscar?${params.toString()}`);
   }
 
   const categories = await getCategories();
-  const blocks = await Promise.all(
-    categories.map(async (category) => ({
-      category,
-      products: await getProducts({ category: category.slug, pageSize: 4 }),
-    })),
-  );
-  const filled = blocks.filter((block) => block.products.total > 0);
+  if (categories.length === 0) {
+    return (
+      <div id="categorias" className="mx-auto max-w-6xl px-4 py-16">
+        <p className="text-sm">Las categorías todavía no tienen productos.</p>
+      </div>
+    );
+  }
 
   return (
-    <div id="departamentos" className="mx-auto max-w-6xl">
-      {filled.length === 0 ? (
-        <p className="px-4 py-16 text-sm">Los departamentos todavía no tienen productos.</p>
-      ) : (
-        filled.map(({ category, products }) => (
-          <Department key={category.id} category={category} products={products.items} total={products.total} />
-        ))
-      )}
+    <div id="categorias" className="mx-auto max-w-6xl">
+      {categories.map((category) => (
+        <Department key={category.id} category={category} />
+      ))}
     </div>
   );
 }
 
-function Department({
-  category,
-  products,
-  total,
-}: {
-  category: Category;
-  products: Awaited<ReturnType<typeof getProducts>>["items"];
-  total: number;
-}) {
+function Department({ category }: { category: Category }) {
   return (
     <section className="border-t border-line py-12 sm:py-16">
       <div className="mb-8 flex items-end justify-between gap-4 px-4">
         <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">{category.name}</h2>
         <Link href={`/c/${category.slug}`} className="shrink-0 text-sm underline underline-offset-4">
-          {total > 0 ? `Ver todo (${total})` : "Ver todo"}
+          Ver todo
         </Link>
       </div>
-      <ProductGrid products={products} />
+      <Suspense fallback={<ProductGridSkeleton count={4} />}>
+        <DepartmentProducts slug={category.slug} />
+      </Suspense>
     </section>
+  );
+}
+
+async function DepartmentProducts({ slug }: { slug: string }) {
+  const products = await getProducts({ category: slug, pageSize: 4 });
+  if (products.total === 0) {
+    return <p className="px-4 text-sm">Esta categoría todavía no tiene productos.</p>;
+  }
+  return <ProductGrid products={products.items} />;
+}
+
+function HomeSkeleton() {
+  return (
+    <div id="categorias" className="mx-auto max-w-6xl">
+      <section className="border-t border-line py-12 sm:py-16">
+        <div className="mb-8 h-10 w-48 bg-line mx-4" aria-hidden="true" />
+        <ProductGridSkeleton count={4} />
+      </section>
+    </div>
   );
 }

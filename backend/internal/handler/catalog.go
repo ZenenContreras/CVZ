@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/ZenenContreras/CVZ/backend/internal/service"
@@ -49,10 +50,20 @@ func (h *Catalog) getCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Catalog) listProducts(w http.ResponseWriter, r *http.Request) {
+	minPrice, ok := optionalPrice(w, r, "min_price")
+	if !ok {
+		return
+	}
+	maxPrice, ok := optionalPrice(w, r, "max_price")
+	if !ok {
+		return
+	}
 	page, err := h.svc.Products(
 		r.Context(),
 		r.URL.Query().Get("category"),
 		r.URL.Query().Get("q"),
+		minPrice,
+		maxPrice,
 		queryInt(r, "page", 1),
 		queryInt(r, "page_size", 24),
 	)
@@ -92,6 +103,19 @@ func queryInt(r *http.Request, key string, fallback int) int {
 		return fallback
 	}
 	return n
+}
+
+func optionalPrice(w http.ResponseWriter, r *http.Request, key string) (*int64, bool) {
+	raw := strings.TrimSpace(r.URL.Query().Get(key))
+	if raw == "" {
+		return nil, true
+	}
+	n, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "El precio no es válido.")
+		return nil, false
+	}
+	return &n, true
 }
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
