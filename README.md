@@ -40,7 +40,7 @@ Al arrancar, el API aplica [backend/migrations](backend/migrations). La semilla 
 | `GET /health` | `{"status":"ok"}` |
 | `GET /api/categories` | árbol de categorías |
 | `GET /api/categories/{slug}` | categoría y sus hijas |
-| `GET /api/products?category=&page=&page_size=` | productos activos. `category` incluye subcategorías. Página 24, máximo 100 |
+| `GET /api/products?category=&q=&page=&page_size=` | productos activos. `q` busca código o nombre. `category` incluye subcategorías. Página 24, máximo 100 |
 | `GET /api/products/{slug}` | un producto |
 
 Los precios son enteros en pesos colombianos. Un slug que no existe responde 404.

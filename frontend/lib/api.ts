@@ -15,6 +15,8 @@ export type Product = {
   price: number;
   available: boolean;
   active: boolean;
+  code: string;
+  image: string;
 };
 
 export type ProductPage = {
@@ -48,10 +50,17 @@ export async function getCategory(slug: string) {
   return res.json() as Promise<Category>;
 }
 
-export function getProducts(opts: { category?: string; page?: number } = {}) {
+export function textFrom(value: string | string[] | undefined) {
+  const raw = Array.isArray(value) ? value[0] : value;
+  return raw?.trim() ?? "";
+}
+
+export function getProducts(opts: { category?: string; page?: number; pageSize?: number; q?: string } = {}) {
   const q = new URLSearchParams();
   if (opts.category) q.set("category", opts.category);
+  if (opts.q) q.set("q", opts.q);
   if (opts.page && opts.page > 1) q.set("page", String(opts.page));
+  if (opts.pageSize && opts.pageSize !== 24) q.set("page_size", String(opts.pageSize));
   const qs = q.toString();
   return getJSON<ProductPage>(`/api/products${qs ? `?${qs}` : ""}`);
 }

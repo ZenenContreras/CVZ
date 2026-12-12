@@ -9,6 +9,7 @@ type Config struct {
 	DatabaseURL   string
 	Port          string
 	AdminPassword string
+	ImagesDir     string
 }
 
 func Load() (Config, error) {
@@ -20,5 +21,14 @@ func Load() (Config, error) {
 	if port == "" {
 		port = "8080"
 	}
-	return Config{DatabaseURL: url, Port: port, AdminPassword: os.Getenv("ADMIN_PASSWORD")}, nil
+	dir := os.Getenv("IMAGES_DIR")
+	if dir == "" {
+		dir = "data/imagenes"
+	}
+	return Config{
+		DatabaseURL:   url,
+		Port:          port,
+		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
+		ImagesDir:     dir,
+	}, nil
 }

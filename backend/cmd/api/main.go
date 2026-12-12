@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/config"
@@ -34,11 +35,15 @@ func main() {
 		log.Fatalf("migrate: %v", err)
 	}
 
+	if err := os.MkdirAll(cfg.ImagesDir, 0o755); err != nil {
+		log.Fatalf("images: %v", err)
+	}
 	repo := repository.NewCatalog(pool)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.Health(pool))
 	handler.NewCatalog(service.NewCatalog(repo)).Register(mux)
-	handler.NewAdmin(service.NewAdmin(repo), cfg.AdminPassword).Register(mux)
+	handler.NewAdmin(service.NewAdmin(repo, cfg.ImagesDir), cfg.AdminPassword).Register(mux)
+	handler.NewImages(cfg.ImagesDir).Register(mux)
 	if cfg.AdminPassword == "" {
 		log.Print("ADMIN_PASSWORD is empty; admin writes are disabled")
 	}

@@ -52,6 +52,7 @@ func (h *Catalog) listProducts(w http.ResponseWriter, r *http.Request) {
 	page, err := h.svc.Products(
 		r.Context(),
 		r.URL.Query().Get("category"),
+		r.URL.Query().Get("q"),
 		queryInt(r, "page", 1),
 		queryInt(r, "page_size", 24),
 	)

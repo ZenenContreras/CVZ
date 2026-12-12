@@ -29,6 +29,8 @@ type Product struct {
 	Price       int64  `json:"price"`
 	Available   bool   `json:"available"`
 	Active      bool   `json:"active"`
+	Code        string `json:"code"`
+	Image       string `json:"image"`
 }
 
 type ProductPage struct {

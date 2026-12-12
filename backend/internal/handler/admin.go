@@ -3,6 +3,7 @@ package handler
 import (
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -24,6 +25,7 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/products", h.guard(http.HandlerFunc(h.createProduct)))
 	mux.Handle("GET /api/admin/products/{id}", h.guard(http.HandlerFunc(h.getProduct)))
 	mux.Handle("PATCH /api/admin/products/{id}", h.guard(http.HandlerFunc(h.updateProduct)))
+	mux.Handle("POST /api/admin/products/{id}/image", h.guard(http.HandlerFunc(h.uploadImage)))
 	mux.Handle("POST /api/admin/categories", h.guard(http.HandlerFunc(h.createCategory)))
 	mux.Handle("PATCH /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.updateCategory)))
 	mux.Handle("DELETE /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.deleteCategory)))
@@ -59,6 +61,7 @@ func (h *Admin) listProducts(w http.ResponseWriter, r *http.Request) {
 	page, err := h.svc.Products(
 		r.Context(),
 		r.URL.Query().Get("categoria"),
+		r.URL.Query().Get("q"),
 		queryInt(r, "page", 1),
 		queryInt(r, "page_size", 24),
 	)
@@ -156,6 +159,35 @@ func (h *Admin) deleteCategory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Admin) uploadImage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 2<<20+512)
+	if err := r.ParseMultipartForm(2 << 20); err != nil {
+		var max *http.MaxBytesError
+		if errors.As(err, &max) {
+			writeError(w, http.StatusRequestEntityTooLarge, "La imagen pesa más de 2 MB.")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "La imagen no llegó bien.")
+		return
+	}
+	file, _, err := r.FormFile("image")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Falta la imagen.")
+		return
+	}
+	defer file.Close()
+	path, err := h.svc.SaveImage(r.Context(), id, file)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"image": path})
 }
 
 func pathID(w http.ResponseWriter, r *http.Request) (int64, bool) {

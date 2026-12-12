@@ -28,9 +28,29 @@ export async function adminSend(path: string, method: string, body?: unknown) {
   return { ok: false as const, error };
 }
 
-export async function getAdminProducts(opts: { categoria?: string; page?: number }) {
+export async function adminUpload(path: string, body: FormData) {
+  const password = await requireAdmin();
+  const res = await fetch(apiURL(path), {
+    method: "POST",
+    headers: { Authorization: `Bearer ${password}` },
+    body,
+    cache: "no-store",
+  });
+  if (res.ok) return { ok: true as const };
+  let error = "No se pudo guardar la imagen.";
+  try {
+    const data = (await res.json()) as { error?: string };
+    if (data.error) error = data.error;
+  } catch {
+    error = "No se pudo guardar la imagen.";
+  }
+  return { ok: false as const, error };
+}
+
+export async function getAdminProducts(opts: { categoria?: string; page?: number; q?: string }) {
   const q = new URLSearchParams();
   if (opts.categoria) q.set("categoria", opts.categoria);
+  if (opts.q) q.set("q", opts.q);
   if (opts.page && opts.page > 1) q.set("page", String(opts.page));
   const qs = q.toString();
   const res = await adminSend(`/api/admin/products${qs ? `?${qs}` : ""}`, "GET");

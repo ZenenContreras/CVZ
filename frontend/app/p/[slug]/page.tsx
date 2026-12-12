@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { BackButton } from "@/components/catalog/BackButton";
 import { ProductPurchase } from "@/components/cart/ProductPurchase";
 import { formatCOP, getProduct } from "@/lib/api";
 
@@ -18,9 +19,17 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
   if (!product) notFound();
 
   return (
-    <article className="mx-auto max-w-3xl px-4 pt-8 pb-28">
-      <h1 className="text-3xl font-medium tracking-tight">{product.name}</h1>
-      <p className="mt-4 text-2xl tabular-nums">{formatCOP(product.price)}</p>
+    <article className="mx-auto max-w-3xl px-4 pt-6 pb-28">
+      <BackButton />
+      {product.image ? (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+          <img src={product.image} alt="" className="mt-6 aspect-[4/5] w-full object-cover sm:aspect-[5/4]" />
+        </>
+      ) : null}
+      <h1 className="mt-8 text-4xl font-medium tracking-tight">{product.name}</h1>
+      {product.code ? <p className="mt-3 text-sm tabular-nums">Código {product.code}</p> : null}
+      <p className="mt-4 text-3xl tabular-nums">{formatCOP(product.price)}</p>
       <p className={`mt-3 text-sm ${product.available ? "" : "text-sold"}`}>
         {product.available ? "Disponible" : "Agotado"}
       </p>

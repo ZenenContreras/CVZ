@@ -19,6 +19,9 @@ services:
       DATABASE_URL: postgres://cvz:cvz@db:5432/cvz?sslmode=disable
       PORT: "8080"
       ADMIN_PASSWORD: cvz
+      IMAGES_DIR: /data/imagenes
+    volumes:
+      - imagenes:/data/imagenes
     depends_on:
       db:
         condition: service_healthy
@@ -38,3 +41,4 @@ services:
 
 volumes:
   pgdata:
+  imagenes:

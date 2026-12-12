@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { CountedField } from "@/components/admin/CountedField";
 import { createCategory, deleteCategory, updateCategory } from "@/lib/admin";
 import { getCategories } from "@/lib/api";
 import { flatCategories } from "@/lib/categories";
@@ -35,14 +36,7 @@ async function CategoryAdmin({
         </p>
       ) : null}
       <form action={createCategory} className="mb-8 flex flex-wrap items-end gap-3">
-        <label>
-          <span className="text-sm">Nueva categoría</span>
-          <input
-            name="name"
-            required
-            className="mt-1 block rounded border border-stone-300 px-3 py-2"
-          />
-        </label>
+        <CountedField label="Nueva categoría" name="name" max={120} required />
         <button type="submit" className="rounded bg-stone-900 px-4 py-2 text-white">
           Crear
         </button>
@@ -55,15 +49,12 @@ async function CategoryAdmin({
             <li key={category.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <form action={updateCategory} className="flex flex-wrap items-center gap-2">
                 <input type="hidden" name="id" value={category.id} />
-                <label className="sr-only" htmlFor={`categoria-${category.id}`}>
-                  Nombre de {category.name}
-                </label>
-                <input
-                  id={`categoria-${category.id}`}
+                <CountedField
+                  label={`Nombre de ${category.name}`}
                   name="name"
+                  max={120}
                   required
                   defaultValue={category.name}
-                  className="rounded border border-stone-300 px-3 py-2"
                 />
                 <button type="submit" className="text-sm hover:underline">
                   Guardar

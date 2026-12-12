@@ -4,18 +4,27 @@ import { AddButton } from "@/components/cart/AddButton";
 
 export function ProductCard({ product }: { product: Product }) {
   return (
-    <article className="flex h-full flex-col bg-paper p-3">
-      <h2 className="text-sm font-medium leading-5">
-        <Link href={`/p/${product.slug}`} className="hover:underline">
-          {product.name}
+    <article className="flex h-full flex-col">
+      {product.image ? (
+        <Link href={`/p/${product.slug}`} className="mb-4 block bg-paper">
+          {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+          <img src={product.image} alt="" className="aspect-[4/5] w-full object-cover" />
         </Link>
-      </h2>
-      <p className="mt-2 text-sm tabular-nums">{formatCOP(product.price)}</p>
-      <p className={`mt-1 text-sm ${product.available ? "" : "text-sold"}`}>
-        {product.available ? "Disponible" : "Agotado"}
-      </p>
-      <div className="mt-auto pt-4">
-        <AddButton product={product} />
+      ) : null}
+      <div className="flex flex-1 flex-col gap-2">
+        {product.code ? <p className="text-sm tabular-nums">{product.code}</p> : null}
+        <h2 className="text-base font-medium leading-6">
+          <Link href={`/p/${product.slug}`} className="hover:underline">
+            {product.name}
+          </Link>
+        </h2>
+        <p className="text-base tabular-nums">{formatCOP(product.price)}</p>
+        <p className={`text-sm ${product.available ? "" : "text-sold"}`}>
+          {product.available ? "Disponible" : "Agotado"}
+        </p>
+        <div className="mt-auto pt-3">
+          <AddButton product={product} />
+        </div>
       </div>
     </article>
   );

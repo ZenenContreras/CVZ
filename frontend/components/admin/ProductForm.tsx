@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { CountedField } from "@/components/admin/CountedField";
+import { PriceField } from "@/components/admin/PriceField";
 import type { FormState } from "@/lib/form-state";
 import type { Product } from "@/lib/api";
 
@@ -17,36 +19,16 @@ export function ProductForm({
   return (
     <form action={formAction} className="max-w-xl space-y-4">
       <input type="hidden" name="id" value={product?.id ?? ""} />
-      <label className="block">
-        <span className="text-sm">Nombre</span>
-        <input
-          name="name"
-          required
-          defaultValue={product?.name ?? ""}
-          className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm">Descripción</span>
-        <textarea
-          name="description"
-          rows={4}
-          defaultValue={product?.description ?? ""}
-          className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
-        />
-      </label>
-      <label className="block">
-        <span className="text-sm">Precio en pesos</span>
-        <input
-          name="price"
-          type="number"
-          required
-          min={0}
-          step={1}
-          defaultValue={product?.price ?? ""}
-          className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
-        />
-      </label>
+      <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
+      <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
+      <CountedField
+        label="Descripción"
+        name="description"
+        max={4000}
+        rows={4}
+        defaultValue={product?.description ?? ""}
+      />
+      <PriceField defaultValue={product?.price} />
       <label className="block">
         <span className="text-sm">Categoría</span>
         <select
@@ -74,6 +56,21 @@ export function ProductForm({
       <label className="flex items-center gap-2">
         <input type="checkbox" name="active" value="1" defaultChecked={product?.active ?? true} />
         Visible en el catálogo
+      </label>
+      <label className="block">
+        <span className="text-sm">Foto</span>
+        {product?.image ? (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+            <img src={product.image} alt="" className="mt-2 h-32 w-full object-cover" />
+          </>
+        ) : null}
+        <input
+          name="image"
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="mt-2 block w-full text-sm"
+        />
       </label>
       {product ? <p className="text-sm text-stone-600">Dirección: /p/{product.slug}</p> : null}
       {state.error ? (

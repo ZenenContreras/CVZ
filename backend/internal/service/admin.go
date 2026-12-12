@@ -20,15 +20,17 @@ type AdminStore interface {
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
-	ListAdminProducts(ctx context.Context, mode string, categoryID int64, limit, offset int) ([]model.Product, int, error)
+	ListAdminProducts(ctx context.Context, mode string, categoryID int64, query, pattern string, limit, offset int) ([]model.Product, int, error)
+	SetProductImage(ctx context.Context, id int64, path string) error
 }
 
 type Admin struct {
-	store AdminStore
+	store  AdminStore
+	images string
 }
 
-func NewAdmin(store AdminStore) *Admin {
-	return &Admin{store: store}
+func NewAdmin(store AdminStore, images string) *Admin {
+	return &Admin{store: store, images: images}
 }
 
 func (s *Admin) CreateCategory(ctx context.Context, name string) (model.Category, error) {
@@ -88,7 +90,7 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 		in.Slug = slug
 		var insertErr error
 		saved, insertErr = s.store.InsertProduct(ctx, in)
-		return mapCategory(insertErr)
+		return insertErr
 	})
 	return saved, err
 }
@@ -102,7 +104,7 @@ func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Prod
 		return model.Product{}, model.ErrNotFound
 	}
 	saved, err := s.store.UpdateProduct(ctx, in)
-	return saved, mapCategory(err)
+	return saved, mapWrite(err)
 }
 
 func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
@@ -112,13 +114,17 @@ func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
 	return s.store.ProductByID(ctx, id)
 }
 
-func (s *Admin) Products(ctx context.Context, categoria string, page, pageSize int) (model.ProductPage, error) {
+func (s *Admin) Products(ctx context.Context, categoria, rawQuery string, page, pageSize int) (model.ProductPage, error) {
+	query, err := NormalizeQuery(rawQuery)
+	if err != nil {
+		return model.ProductPage{}, err
+	}
 	page, pageSize = normalizePage(page, pageSize)
 	mode, categoryID, err := parseCategoria(categoria)
 	if err != nil {
 		return model.ProductPage{}, err
 	}
-	items, total, err := s.store.ListAdminProducts(ctx, mode, categoryID, pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListAdminProducts(ctx, mode, categoryID, query, LikePattern(query), pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}
@@ -182,6 +188,11 @@ func cleanProduct(in model.Product) (model.Product, error) {
 		return model.Product{}, err
 	}
 	in.Name = name
+	code, err := cleanCode(in.Code)
+	if err != nil {
+		return model.Product{}, err
+	}
+	in.Code = code
 	in.Description = strings.TrimSpace(in.Description)
 	if utf8.RuneCountInString(in.Description) > 4000 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "La descripción es demasiado larga."}
@@ -233,16 +244,50 @@ func trySlugs(base string, fn func(string) error) error {
 			slug = fmt.Sprintf("%s-%d", base, i+1)
 		}
 		err = fn(slug)
-		if err == nil || !isUnique(err) {
-			return err
+		if err == nil {
+			return nil
 		}
+		if uniqueConstraint(err) == "products_code_lower_idx" {
+			return &model.StatusError{Status: 409, Msg: "Ese código ya está usado."}
+		}
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			continue
+		}
+		return err
 	}
 	return &model.StatusError{Status: 409, Msg: "Ya hay demasiados elementos con ese nombre."}
 }
 
-func isUnique(err error) bool {
+func uniqueConstraint(err error) string {
 	var pgErr *pgconn.PgError
-	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return pgErr.ConstraintName
+	}
+	return ""
+}
+
+func cleanCode(code string) (string, error) {
+	for _, r := range code {
+		if r < 32 || r == 127 {
+			return "", &model.StatusError{Status: 400, Msg: "El código tiene caracteres que no se pueden usar."}
+		}
+	}
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return "", nil
+	}
+	if utf8.RuneCountInString(code) > 40 {
+		return "", &model.StatusError{Status: 400, Msg: "El código debe tener hasta 40 caracteres."}
+	}
+	return code, nil
+}
+
+func mapWrite(err error) error {
+	if uniqueConstraint(err) == "products_code_lower_idx" {
+		return &model.StatusError{Status: 409, Msg: "Ese código ya está usado."}
+	}
+	return mapCategory(err)
 }
 
 func isForeignKey(err error) bool {

@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { adminSend } from "@/lib/admin-api";
+import { adminSend, adminUpload } from "@/lib/admin-api";
 import { endSession, startSession } from "@/lib/admin-session";
 import type { FormState } from "@/lib/form-state";
 
@@ -41,10 +41,19 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     available: checked(formData, "available"),
     active: checked(formData, "active"),
     category_id: categoryID(formData),
+    code: String(formData.get("code") ?? ""),
   };
   const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
   const res = await adminSend(path, id > 0 ? "PATCH" : "POST", body);
   if (!res.ok) return { error: res.error };
+  const saved = res.data as { id: number };
+  const file = formData.get("image");
+  if (file instanceof File && file.size > 0) {
+    const upload = new FormData();
+    upload.set("image", file);
+    const img = await adminUpload(`/api/admin/products/${saved.id}/image`, upload);
+    if (!img.ok) return { error: img.error };
+  }
   redirect("/admin/productos");
 }
 

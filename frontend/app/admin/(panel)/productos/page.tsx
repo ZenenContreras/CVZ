@@ -1,14 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ProductFilters } from "@/components/admin/ProductFilters";
 import { Pagination } from "@/components/catalog/Pagination";
-import { formatCOP, getCategories, pageFrom } from "@/lib/api";
+import { formatCOP, getCategories, pageFrom, textFrom } from "@/lib/api";
 import { getAdminProducts } from "@/lib/admin-api";
 import { flatCategories } from "@/lib/categories";
 
 export default function ProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; categoria?: string }>;
+  searchParams: Promise<{ page?: string; categoria?: string; q?: string }>;
 }) {
   return (
     <Suspense fallback={<p>Cargando productos…</p>}>
@@ -20,15 +21,17 @@ export default function ProductsPage({
 async function ProductAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ page?: string; categoria?: string }>;
+  searchParams: Promise<{ page?: string; categoria?: string; q?: string }>;
 }) {
   const query = await searchParams;
   const categoria = typeof query.categoria === "string" ? query.categoria : "";
+  const q = textFrom(query.q);
   const [categories, products] = await Promise.all([
     getCategories(),
-    getAdminProducts({ categoria, page: pageFrom(query.page) }),
+    getAdminProducts({ categoria, page: pageFrom(query.page), q }),
   ]);
-  const names = new Map(flatCategories(categories).map((category) => [category.id, category.name]));
+  const flat = flatCategories(categories);
+  const names = new Map(flat.map((category) => [category.id, category.name]));
 
   return (
     <section>
@@ -38,27 +41,7 @@ async function ProductAdmin({
           Nuevo producto
         </Link>
       </div>
-      <form method="get" className="mb-6 flex flex-wrap items-end gap-3">
-        <label>
-          <span className="text-sm">Categoría</span>
-          <select
-            name="categoria"
-            defaultValue={categoria}
-            className="mt-1 block rounded border border-stone-300 px-3 py-2"
-          >
-            <option value="">Todas</option>
-            <option value="sin">Sin categoría</option>
-            {flatCategories(categories).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button type="submit" className="rounded border border-stone-300 px-4 py-2">
-          Filtrar
-        </button>
-      </form>
+      <ProductFilters categories={flat} categoria={categoria} q={q} />
       {products.items.length === 0 ? (
         <p>No hay productos.</p>
       ) : (
@@ -66,7 +49,10 @@ async function ProductAdmin({
           {products.items.map((product) => (
             <li key={product.id} className="flex flex-wrap items-baseline justify-between gap-3 px-4 py-3">
               <div>
-                <p className="font-semibold">{product.name}</p>
+                <p className="font-semibold">
+                  {product.code ? <span className="mr-2 text-xs font-normal tabular-nums">{product.code}</span> : null}
+                  {product.name}
+                </p>
                 <p className="text-sm text-stone-600">
                   {formatCOP(product.price)} · {product.category_id ? names.get(product.category_id) ?? "Categoría" : "Sin categoría"} ·{" "}
                   {product.available ? "Disponible" : "Agotado"}
@@ -85,7 +71,7 @@ async function ProductAdmin({
         pageSize={products.page_size}
         total={products.total}
         path="/admin/productos"
-        query={categoria ? { categoria } : undefined}
+        query={{ ...(categoria ? { categoria } : {}), ...(q ? { q } : {}) }}
       />
     </section>
   );

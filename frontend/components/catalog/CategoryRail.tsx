@@ -1,20 +1,25 @@
-import Link from "next/link";
-import type { Category } from "@/lib/api";
+"use client";
 
-export function CategoryRail({
-  categories,
-  activeSlug,
-}: {
-  categories: Category[];
-  activeSlug?: string;
-}) {
-  const branch = branchOf(categories, activeSlug);
+import Link from "next/link";
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import type { Category } from "@/lib/api";
+import { rememberCatalog } from "@/components/catalog/BackButton";
+
+export function CategoryRail({ categories }: { categories: Category[] }) {
+  const path = usePathname() || "/";
+  useEffect(() => {
+    rememberCatalog(path);
+  }, [path]);
+  const slug = path.startsWith("/c/") ? decodeURIComponent(path.slice(3).split("/")[0] ?? "") : "";
+  const branch = branchOf(categories, slug);
+
   return (
-    <div className="sticky top-14 z-20 bg-paper">
+    <div className="border-b border-line bg-paper">
       <Rail
         label="Categorías"
         items={[
-          { href: "/", name: "Todo", current: !activeSlug },
+          { href: "/", name: "Todo", current: path === "/" },
           ...categories.map((category) => ({
             href: `/c/${category.slug}`,
             name: category.name,
@@ -22,13 +27,13 @@ export function CategoryRail({
           })),
         ]}
       />
-      {activeSlug && branch.children.length > 0 && (
+      {slug && branch.children.length > 0 && (
         <Rail
           label="Subcategorías"
           items={branch.children.map((category) => ({
             href: `/c/${category.slug}`,
             name: category.name,
-            current: category.slug === (branch.mark ?? activeSlug),
+            current: category.slug === (branch.mark || slug),
           }))}
         />
       )}
@@ -44,7 +49,7 @@ function Rail({
   items: { href: string; name: string; current: boolean }[];
 }) {
   return (
-    <nav aria-label={label} className="border-b border-line">
+    <nav aria-label={label}>
       <ul className="scroll-rail mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4">
         {items.map((item) => (
           <li key={item.href} className="shrink-0">
@@ -64,22 +69,21 @@ function Rail({
   );
 }
 
-function branchOf(categories: Category[], slug?: string) {
-  if (!slug) return { rootSlug: undefined, children: [] as Category[], mark: undefined };
+function branchOf(categories: Category[], slug: string) {
+  if (!slug) return { rootSlug: undefined as string | undefined, children: [] as Category[], mark: "" };
   for (const root of categories) {
-    if (root.slug === slug) {
-      return { rootSlug: root.slug, children: root.children, mark: undefined as string | undefined };
-    }
+    if (root.slug === slug) return { rootSlug: root.slug, children: root.children, mark: "" };
     const mark = directChild(root.children, slug);
     if (mark) return { rootSlug: root.slug, children: root.children, mark };
   }
-  return { rootSlug: undefined, children: [] as Category[], mark: undefined };
+  return { rootSlug: undefined, children: [] as Category[], mark: "" };
 }
 
-function directChild(nodes: Category[], slug: string): string | undefined {
+function directChild(nodes: Category[], slug: string): string {
   for (const node of nodes) {
     if (node.slug === slug || contains(node.children, slug)) return node.slug;
   }
+  return "";
 }
 
 function contains(nodes: Category[], slug: string): boolean {

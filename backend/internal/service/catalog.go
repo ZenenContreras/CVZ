@@ -11,7 +11,7 @@ type CatalogStore interface {
 	ListCategories(ctx context.Context) ([]model.Category, error)
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
-	ListProducts(ctx context.Context, categorySlug string, limit, offset int) ([]model.Product, int, error)
+	ListProducts(ctx context.Context, categorySlug, query, pattern string, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 }
 
@@ -47,9 +47,13 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 	return cat, nil
 }
 
-func (s *Catalog) Products(ctx context.Context, categorySlug string, page, pageSize int) (model.ProductPage, error) {
+func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, page, pageSize int) (model.ProductPage, error) {
+	query, err := NormalizeQuery(rawQuery)
+	if err != nil {
+		return model.ProductPage{}, err
+	}
 	page, pageSize = normalizePage(page, pageSize)
-	items, total, err := s.store.ListProducts(ctx, categorySlug, pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}
