@@ -1,0 +1,13 @@
+A desktop web store screen for Cacharrería y Variedades Zuluaga, edge to edge, crisp readable Spanish, no browser window and no device frame.
+
+The visitor is picking a product to add to the cart. Papelería is the open category. The cart already holds 2.
+
+What leads is the price. Reading order: store header, category navigation, then a product grid, with the next row just starting so the page clearly continues.
+
+Header, left to right: the real C.V.Z. seal, a white disc with a thin black ring, black serif letters C.V.Z. with periods, tiny S.A.S. beneath, a small black figure above the letters, then the name Cacharrería y Variedades Zuluaga. Far edge: a normal button labeled Carrito with the count 2.
+
+Category navigation: Belleza, Dulcería, Barbería, Papelería, Peluches, Plásticos, Ferretería, Piñatería. Papelería is the selected one.
+
+Products in pesos: Cuaderno, REF 12, $4.200, disponible, button Agregar. Bombillo LED, REF 4, $4.500, disponible, Agregar. Olla a presión, REF 7, $89.000, disponible, Agregar. Martillo, REF 9, $18.900, disponible, Agregar. Jabón de barra, REF 15, $3.500, agotado, still listed, add disabled. Destornillador, REF 10, $9.800, disponible, Agregar. The next row begins with Vaso de vidrio, REF 8, $3.500.
+
+The ground is the white of a wholesale plastic bag. A solid commercial-blue header holds the seal, the name, and the cart. Prices are heavy condensed black numerals on yellow stickers, much larger than the smaller black product names. That yellow sticker, with a small REF on it, is the one signature. Only the selected category is saturated; the others stay quiet. Agotado is a red strike across a sticker that remains on the grid. Ordinary web buttons and links, spaced like a serious shop.

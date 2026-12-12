@@ -1,0 +1,73 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { adminSend } from "@/lib/admin-api";
+import { endSession, startSession } from "@/lib/admin-session";
+import type { FormState } from "@/lib/form-state";
+
+function checked(formData: FormData, name: string) {
+  return formData.get(name) === "1";
+}
+
+function categoryID(formData: FormData) {
+  const raw = String(formData.get("category_id") ?? "");
+  if (!raw) return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const password = String(formData.get("password") ?? "");
+  if (!(await startSession(password))) return { error: "Contraseña incorrecta." };
+  redirect("/admin/productos");
+}
+
+export async function logout() {
+  await endSession();
+  redirect("/admin/login");
+}
+
+export async function saveProduct(_prev: FormState, formData: FormData): Promise<FormState> {
+  const rawID = String(formData.get("id") ?? "");
+  const id = rawID ? Number(rawID) : 0;
+  const price = Number(formData.get("price"));
+  if (!Number.isInteger(price) || price < 0) {
+    return { error: "El precio tiene que ser un entero en pesos, cero o más." };
+  }
+  const body = {
+    name: String(formData.get("name") ?? ""),
+    description: String(formData.get("description") ?? ""),
+    price,
+    available: checked(formData, "available"),
+    active: checked(formData, "active"),
+    category_id: categoryID(formData),
+  };
+  const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
+  const res = await adminSend(path, id > 0 ? "PATCH" : "POST", body);
+  if (!res.ok) return { error: res.error };
+  redirect("/admin/productos");
+}
+
+export async function createCategory(formData: FormData) {
+  const res = await adminSend("/api/admin/categories", "POST", {
+    name: String(formData.get("name") ?? ""),
+  });
+  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/categorias");
+}
+
+export async function updateCategory(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
+    name: String(formData.get("name") ?? ""),
+  });
+  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/categorias");
+}
+
+export async function deleteCategory(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
+  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/categorias");
+}

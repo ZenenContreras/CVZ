@@ -5,33 +5,43 @@ export function Pagination({
   pageSize,
   total,
   path = "/",
+  query,
 }: {
   page: number;
   pageSize: number;
   total: number;
   path?: string;
+  query?: Record<string, string | undefined>;
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (pages <= 1) return null;
-  const href = (n: number) => (n <= 1 ? path : `${path}?page=${n}`);
+  const href = (n: number) => {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(query ?? {})) {
+      if (value) params.set(key, value);
+    }
+    if (n > 1) params.set("page", String(n));
+    const search = params.toString();
+    return search ? `${path}?${search}` : path;
+  };
   return (
-    <nav aria-label="Paginación" className="mt-6 flex items-center gap-4 text-sm">
+    <nav aria-label="Paginación" className="flex items-center gap-6 px-4 py-8 text-sm">
       {page > 1 ? (
-        <Link href={href(page - 1)} className="hover:underline">
+        <Link href={href(page - 1)} className="underline underline-offset-4">
           Anterior
         </Link>
       ) : (
-        <span className="text-stone-400">Anterior</span>
+        <span aria-disabled="true">Anterior</span>
       )}
-      <span>
+      <span className="tabular-nums">
         Página {page} de {pages}
       </span>
       {page < pages ? (
-        <Link href={href(page + 1)} className="hover:underline">
+        <Link href={href(page + 1)} className="underline underline-offset-4">
           Siguiente
         </Link>
       ) : (
-        <span className="text-stone-400">Siguiente</span>
+        <span aria-disabled="true">Siguiente</span>
       )}
     </nav>
   );

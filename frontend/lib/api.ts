@@ -8,12 +8,13 @@ export type Category = {
 
 export type Product = {
   id: number;
-  category_id: number;
+  category_id: number | null;
   name: string;
   slug: string;
   description: string;
   price: number;
-  stock: number;
+  available: boolean;
+  active: boolean;
 };
 
 export type ProductPage = {
@@ -23,7 +24,7 @@ export type ProductPage = {
   page_size: number;
 };
 
-function apiURL(path: string) {
+export function apiURL(path: string) {
   const base = process.env.API_URL ?? "http://localhost:8080";
   return `${base}${path}`;
 }
@@ -34,13 +35,7 @@ export function pageFrom(value: string | string[] | undefined) {
   return Number.isInteger(n) && n > 0 ? n : 1;
 }
 
-export function formatCOP(price: number) {
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency: "COP",
-    maximumFractionDigits: 0,
-  }).format(price);
-}
+export { formatCOP } from "./order";
 
 export function getCategories() {
   return getJSON<Category[]>("/api/categories");

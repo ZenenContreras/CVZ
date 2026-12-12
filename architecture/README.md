@@ -9,16 +9,19 @@ navegador → Next (App Router) → handler → service → repository → Postg
 ## Componentes
 
 ```
-frontend/components/layout/Header.tsx       nombre de la tienda, vuelve al inicio
-frontend/components/catalog/CategoryTree.tsx  categorías anidadas, enlace a /c/[slug]
-frontend/components/catalog/ProductCard.tsx   nombre, precio COP, stock
-frontend/components/catalog/ProductGrid.tsx   lista de fichas
+frontend/components/layout/Header.tsx       sello y nombre, vuelve al inicio
+frontend/components/catalog/CategoryRail.tsx  fila de categorías y, en una categoría, sus hijas
+frontend/components/catalog/ProductCard.tsx   nombre, precio COP, disponible o agotado, agregar
+frontend/components/catalog/ProductGrid.tsx   grilla de fichas
 frontend/components/catalog/Pagination.tsx    anterior / siguiente
+frontend/components/cart/CartProvider.tsx     carrito en localStorage y barra de pedido
+frontend/app/pedido/page.tsx                  recoger o domicilio, abre WhatsApp
 
-frontend/app/page.tsx           árbol y primera página de productos
-frontend/app/c/[slug]/page.tsx  hijas de esa categoría y sus productos
+frontend/app/page.tsx           fila de categorías y primera página de productos
+frontend/app/c/[slug]/page.tsx  esa categoría, sus hijas y sus productos
 frontend/app/p/[slug]/page.tsx  ficha
 frontend/lib/api.ts             fetch al API, solo en servidor
+frontend/lib/order.ts           total y texto del pedido
 ```
 
 ## Backend
@@ -36,7 +39,7 @@ migrations                      SQL embebido, aplicado al arrancar
 
 `categories`: `parent_id` nulo es raíz. `slug` único.
 
-`products`: pertenecen a una categoría, precio en pesos enteros, `active` para ocultar sin borrar. El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías.
+`products`: pertenecen a una categoría, precio en pesos enteros, `available` si hay o no, `active` para ocultar sin borrar. El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías.
 
 Índices: `categories(parent_id)` y `products(category_id)` donde `active`.
 

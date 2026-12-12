@@ -1,0 +1,13 @@
+A desktop web store screen for Cacharrería y Variedades Zuluaga, edge to edge, crisp readable Spanish, no browser window and no device frame.
+
+The visitor’s job is to choose an aisle before looking at goods. The cart holds 1.
+
+What leads is the row of aisle signs. Reading order: store header, then eight large aisle signs, then the top of a quieter product grid just entering the bottom of the screen.
+
+Header: the real C.V.Z. seal, a white disc, thin black ring, black serif C.V.Z. with periods, tiny S.A.S., a small black figure above the letters, beside the name Cacharrería y Variedades Zuluaga. Far edge: a normal button, Carrito, count 1.
+
+The aisle signs read Belleza, Dulcería, Barbería, Papelería, Peluches, Plásticos, Ferretería, Piñatería. Papelería is the one in front. They are painted corridor boards, the kind at the entrance of Centro Galería in Valledupar, large enough to tap, not small text links.
+
+Under them, the grid is only beginning: Cuaderno $4.200, Bombillo LED $4.500, Martillo $18.900, each with a plain Agregar button. Prices are readable and secondary to the signs.
+
+The ground is pale floor tile. Lettering is black and painted, heavy but straight, not script. Two aisle colors do the work: a deep red board and a deep green board, alternating, with Papelería in red because it is selected and the others slightly quieter. No yellow price stickers. The seal stays the white disc on the header. Standard buttons. A working shop screen, dense enough to feel like a market entrance and calm enough to read.

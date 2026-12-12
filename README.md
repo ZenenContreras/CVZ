@@ -57,4 +57,4 @@ Las reglas para quien edite el repo están en [AGENTS.md](AGENTS.md).
 
 ## Fuera de este repo, por ahora
 
-Carrito, pagos, usuarios, panel de administración, búsqueda full-text y subida de fotos. El API no tiene CORS: no está pensado para llamarlo desde el navegador.
+Pagos, usuarios de la tienda, búsqueda full-text y subida de fotos. El carrito vive en el navegador y el pedido sale por WhatsApp. El API no tiene CORS: no está pensado para llamarlo desde el navegador.

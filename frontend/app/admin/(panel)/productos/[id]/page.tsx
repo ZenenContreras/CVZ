@@ -1,0 +1,36 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProductForm } from "@/components/admin/ProductForm";
+import { saveProduct } from "@/lib/admin";
+import { getAdminProduct } from "@/lib/admin-api";
+import { getCategories } from "@/lib/api";
+import { flatCategories } from "@/lib/categories";
+
+export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense fallback={<p>Cargando producto…</p>}>
+      <EditProduct params={params} />
+    </Suspense>
+  );
+}
+
+async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [product, categories] = await Promise.all([
+    getAdminProduct(id),
+    getCategories(),
+  ]);
+  if (!product) notFound();
+  return (
+    <section>
+      <h1 className="mb-6 text-2xl font-semibold">Editar producto</h1>
+      <ProductForm action={saveProduct} product={product} categories={flatCategories(categories)} />
+      <p className="mt-6">
+        <Link href="/admin/productos" className="text-sm hover:underline">
+          Volver a productos
+        </Link>
+      </p>
+    </section>
+  );
+}

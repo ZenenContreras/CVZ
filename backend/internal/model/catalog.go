@@ -4,6 +4,13 @@ import "errors"
 
 var ErrNotFound = errors.New("not found")
 
+type StatusError struct {
+	Status int
+	Msg    string
+}
+
+func (e *StatusError) Error() string { return e.Msg }
+
 type Category struct {
 	ID       int64      `json:"id"`
 	ParentID *int64     `json:"parent_id,omitempty"`
@@ -15,12 +22,13 @@ type Category struct {
 
 type Product struct {
 	ID          int64  `json:"id"`
-	CategoryID  int64  `json:"category_id"`
+	CategoryID  *int64 `json:"category_id"`
 	Name        string `json:"name"`
 	Slug        string `json:"slug"`
 	Description string `json:"description"`
 	Price       int64  `json:"price"`
-	Stock       int    `json:"stock"`
+	Available   bool   `json:"available"`
+	Active      bool   `json:"active"`
 }
 
 type ProductPage struct {

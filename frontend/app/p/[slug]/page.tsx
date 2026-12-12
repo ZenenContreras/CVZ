@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
+import { ProductPurchase } from "@/components/cart/ProductPurchase";
 import { formatCOP, getProduct } from "@/lib/api";
 
 export default function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <Suspense fallback={<p className="mx-auto max-w-5xl px-4 py-8">Cargando producto…</p>}>
+    <Suspense fallback={<p className="px-4 py-8 text-sm">Cargando producto…</p>}>
       <ProductDetail params={params} />
     </Suspense>
   );
@@ -17,14 +18,25 @@ async function ProductDetail({ params }: { params: Promise<{ slug: string }> }) 
   if (!product) notFound();
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-8">
-      <div aria-hidden className="mb-6 h-40 rounded-lg bg-stone-200" />
-      <h1 className="text-2xl font-semibold">{product.name}</h1>
-      <p className="mt-2 text-xl text-stone-800">{formatCOP(product.price)}</p>
-      <p className="mt-2 text-stone-600">
-        {product.stock > 0 ? `Disponibles: ${product.stock}` : "Agotado"}
+    <article className="mx-auto max-w-3xl px-4 pt-8 pb-28">
+      <h1 className="text-3xl font-medium tracking-tight">{product.name}</h1>
+      <p className="mt-4 text-2xl tabular-nums">{formatCOP(product.price)}</p>
+      <p className={`mt-3 text-sm ${product.available ? "" : "text-sold"}`}>
+        {product.available ? "Disponible" : "Agotado"}
       </p>
-      <p className="mt-6 max-w-prose leading-7">{product.description}</p>
+      {product.description && (
+        <p className="mt-8 max-w-prose leading-7">{product.description}</p>
+      )}
+      <ProductPurchase
+        key={product.id}
+        product={{
+          id: product.id,
+          slug: product.slug,
+          name: product.name,
+          price: product.price,
+          available: product.available,
+        }}
+      />
     </article>
   );
 }

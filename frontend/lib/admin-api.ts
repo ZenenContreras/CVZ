@@ -1,0 +1,45 @@
+import { apiURL, type Product, type ProductPage } from "@/lib/api";
+import { requireAdmin } from "@/lib/admin-session";
+
+export async function adminSend(path: string, method: string, body?: unknown) {
+  const password = await requireAdmin();
+  const res = await fetch(apiURL(path), {
+    method,
+    headers: {
+      Authorization: `Bearer ${password}`,
+      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    cache: "no-store",
+  });
+  if (res.ok) {
+    const data = res.status === 204 ? null : await res.json();
+    return { ok: true as const, data };
+  }
+  let error = "No se pudo guardar.";
+  try {
+    const data = (await res.json()) as { error?: string };
+    if (data.error === "not found") error = "No encontrado.";
+    else if (data.error === "internal error") error = "Error interno.";
+    else if (data.error) error = data.error;
+  } catch {
+    error = "No se pudo guardar.";
+  }
+  return { ok: false as const, error };
+}
+
+export async function getAdminProducts(opts: { categoria?: string; page?: number }) {
+  const q = new URLSearchParams();
+  if (opts.categoria) q.set("categoria", opts.categoria);
+  if (opts.page && opts.page > 1) q.set("page", String(opts.page));
+  const qs = q.toString();
+  const res = await adminSend(`/api/admin/products${qs ? `?${qs}` : ""}`, "GET");
+  if (!res.ok) throw new Error(res.error);
+  return res.data as ProductPage;
+}
+
+export async function getAdminProduct(id: string) {
+  const res = await adminSend(`/api/admin/products/${encodeURIComponent(id)}`, "GET");
+  if (!res.ok) return null;
+  return res.data as Product;
+}

@@ -1,0 +1,46 @@
+package service
+
+import (
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+func TestSlugify(t *testing.T) {
+	got := slugify("  Piñatería y Dulcería  ")
+	if got != "pinateria-y-dulceria" {
+		t.Fatalf("slug: %q", got)
+	}
+	if slugify("???") != "" {
+		t.Fatal("expected empty slug")
+	}
+}
+
+func TestTrySlugsSkipsTaken(t *testing.T) {
+	var got []string
+	err := trySlugs("olla", func(slug string) error {
+		got = append(got, slug)
+		if slug == "olla" {
+			return &pgconn.PgError{Code: "23505"}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[1] != "olla-2" {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestBlockCategoryDelete(t *testing.T) {
+	if err := blockCategoryDelete(2, 0); err == nil {
+		t.Fatal("products should block delete")
+	}
+	if err := blockCategoryDelete(0, 1); err == nil {
+		t.Fatal("children should block delete")
+	}
+	if err := blockCategoryDelete(0, 0); err != nil {
+		t.Fatal(err)
+	}
+}

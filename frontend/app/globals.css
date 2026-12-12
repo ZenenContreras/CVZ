@@ -2,8 +2,42 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #111111;
+  --color-paper: #ffffff;
+  --color-line: #e6e6e6;
+  --color-sold: #7f1d1d;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  scrollbar-color: #111111 #ffffff;
 }
 
 body {
   font-family: var(--font-sans);
+  background: #fff;
+  color: #111;
+}
+
+::selection {
+  background: #111111;
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 2px solid #111111;
+  outline-offset: 3px;
+}
+
+input,
+textarea {
+  caret-color: #111111;
+}
+
+.scroll-rail {
+  scrollbar-width: thin;
+  scrollbar-color: #111111 transparent;
 }

@@ -1,0 +1,13 @@
+A desktop web store screen for Cacharrería y Variedades Zuluaga, edge to edge, crisp readable Spanish, no browser window and no device frame.
+
+The visitor is browsing a familiar online shop to add a product to the cart. The cart holds 2. Papelería is the current category.
+
+What leads is a conventional product grid. Reading order: a white header, a simple category bar, then rows of product cards, the next row starting at the bottom.
+
+Header: a small C.V.Z. seal, white disc, thin black ring, black serif C.V.Z. with periods and tiny S.A.S., then the name Cacharrería y Variedades Zuluaga in ordinary black text. Far edge: a text link Carrito (2).
+
+Category bar, plain text links: Belleza, Dulcería, Barbería, Papelería, Peluches, Plásticos, Ferretería, Piñatería. Papelería is the current link.
+
+Cards, white, thin border, no photos: Cuaderno, $4.200, Disponible, button Agregar. Bombillo LED, $4.500, Disponible, Agregar. Olla a presión, $89.000, Disponible, Agregar. Martillo, $18.900, Disponible, Agregar. Jabón de barra, $3.500, Agotado, button disabled. Destornillador, $9.800, Disponible, Agregar.
+
+White page, near-black text, one blue used only for the current category, links, and the Agregar button. Prices are the same size as a normal shop price, not stickers and not giant type. Even spacing, aligned columns, a real type scale, the kind of clean catalog a large Colombian retailer ships. Nothing painted, no yellow, no poster lettering.

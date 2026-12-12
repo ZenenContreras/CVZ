@@ -1,14 +1,17 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log"
 	"net/http"
 	"strconv"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/ZenenContreras/CVZ/backend/internal/service"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -71,7 +74,7 @@ func (h *Catalog) getProduct(w http.ResponseWriter, r *http.Request) {
 func Health(pool *pgxpool.Pool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if err := pool.Ping(r.Context()); err != nil {
-			writeError(w, http.StatusServiceUnavailable, "database unavailable")
+			writeError(w, http.StatusServiceUnavailable, "La base de datos no está disponible.")
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -91,12 +94,51 @@ func queryInt(r *http.Request, key string, fallback int) int {
 }
 
 func fail(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, model.ErrNotFound) {
-		writeError(w, http.StatusNotFound, "not found")
-		return
+	status, msg := errorResponse(err)
+	if status >= 500 {
+		log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
 	}
-	log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
-	writeError(w, http.StatusInternalServerError, "internal error")
+	writeError(w, status, msg)
+}
+
+func errorResponse(err error) (int, string) {
+	var status *model.StatusError
+	if errors.As(err, &status) {
+		return status.Status, status.Msg
+	}
+	if errors.Is(err, model.ErrNotFound) {
+		return http.StatusNotFound, "No encontrado."
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		switch pgErr.Code {
+		case "23505":
+			return http.StatusConflict, "Ese nombre ya está usado."
+		case "23503":
+			return http.StatusConflict, "No se puede completar porque otro registro todavía lo usa."
+		case "23502", "23514":
+			return http.StatusBadRequest, "Los datos no cumplen las reglas del catálogo."
+		}
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return http.StatusGatewayTimeout, "La base de datos no respondió."
+	}
+	return http.StatusInternalServerError, "Error interno."
+}
+
+func bodyError(err error) (int, string) {
+	var max *http.MaxBytesError
+	if errors.As(err, &max) {
+		return http.StatusRequestEntityTooLarge, "El cuerpo es demasiado grande."
+	}
+	var typeErr *json.UnmarshalTypeError
+	if errors.As(err, &typeErr) {
+		return http.StatusBadRequest, "Un campo tiene un tipo incorrecto."
+	}
+	if errors.Is(err, io.EOF) {
+		return http.StatusBadRequest, "Falta el cuerpo."
+	}
+	return http.StatusBadRequest, "El cuerpo no es JSON válido."
 }
 
 func writeError(w http.ResponseWriter, status int, msg string) {

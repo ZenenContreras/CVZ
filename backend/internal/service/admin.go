@@ -1,0 +1,258 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/ZenenContreras/CVZ/backend/internal/model"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type AdminStore interface {
+	CountProductsInCategory(ctx context.Context, id int64) (int, error)
+	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
+	DeleteCategory(ctx context.Context, id int64) error
+	InsertCategory(ctx context.Context, name, slug string) (model.Category, error)
+	UpdateCategory(ctx context.Context, id int64, name string) error
+	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
+	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
+	ProductByID(ctx context.Context, id int64) (model.Product, error)
+	ListAdminProducts(ctx context.Context, mode string, categoryID int64, limit, offset int) ([]model.Product, int, error)
+}
+
+type Admin struct {
+	store AdminStore
+}
+
+func NewAdmin(store AdminStore) *Admin {
+	return &Admin{store: store}
+}
+
+func (s *Admin) CreateCategory(ctx context.Context, name string) (model.Category, error) {
+	name, err := cleanName(name)
+	if err != nil {
+		return model.Category{}, err
+	}
+	var saved model.Category
+	err = trySlugs(slugify(name), func(slug string) error {
+		var insertErr error
+		saved, insertErr = s.store.InsertCategory(ctx, name, slug)
+		return insertErr
+	})
+	return saved, err
+}
+
+func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string) error {
+	name, err := cleanName(name)
+	if err != nil {
+		return err
+	}
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	return s.store.UpdateCategory(ctx, id, name)
+}
+
+func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	products, err := s.store.CountProductsInCategory(ctx, id)
+	if err != nil {
+		return err
+	}
+	children, err := s.store.ChildCategories(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := blockCategoryDelete(products, len(children)); err != nil {
+		return err
+	}
+	err = s.store.DeleteCategory(ctx, id)
+	if isForeignKey(err) {
+		return blockCategoryDelete(1, 0)
+	}
+	return err
+}
+
+func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Product, error) {
+	in, err := cleanProduct(in)
+	if err != nil {
+		return model.Product{}, err
+	}
+	var saved model.Product
+	err = trySlugs(slugify(in.Name), func(slug string) error {
+		in.Slug = slug
+		var insertErr error
+		saved, insertErr = s.store.InsertProduct(ctx, in)
+		return mapCategory(insertErr)
+	})
+	return saved, err
+}
+
+func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Product, error) {
+	in, err := cleanProduct(in)
+	if err != nil {
+		return model.Product{}, err
+	}
+	if in.ID < 1 {
+		return model.Product{}, model.ErrNotFound
+	}
+	saved, err := s.store.UpdateProduct(ctx, in)
+	return saved, mapCategory(err)
+}
+
+func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
+	if id < 1 {
+		return model.Product{}, model.ErrNotFound
+	}
+	return s.store.ProductByID(ctx, id)
+}
+
+func (s *Admin) Products(ctx context.Context, categoria string, page, pageSize int) (model.ProductPage, error) {
+	page, pageSize = normalizePage(page, pageSize)
+	mode, categoryID, err := parseCategoria(categoria)
+	if err != nil {
+		return model.ProductPage{}, err
+	}
+	items, total, err := s.store.ListAdminProducts(ctx, mode, categoryID, pageSize, (page-1)*pageSize)
+	if err != nil {
+		return model.ProductPage{}, err
+	}
+	if items == nil {
+		items = []model.Product{}
+	}
+	return model.ProductPage{Items: items, Total: total, Page: page, PageSize: pageSize}, nil
+}
+
+func blockCategoryDelete(products, children int) error {
+	if products > 0 {
+		return &model.StatusError{
+			Status: 409,
+			Msg:    "Esa categoría tiene productos. Quítala de esos productos antes de eliminarla.",
+		}
+	}
+	if children > 0 {
+		return &model.StatusError{
+			Status: 409,
+			Msg:    "Esa categoría tiene subcategorías. Elimínalas antes.",
+		}
+	}
+	return nil
+}
+
+func parseCategoria(raw string) (string, int64, error) {
+	switch raw {
+	case "", "todas":
+		return "all", 0, nil
+	case "sin":
+		return "none", 0, nil
+	default:
+		if len(raw) > 18 {
+			return "", 0, &model.StatusError{Status: 400, Msg: "La categoría no es válida."}
+		}
+		var id int64
+		for _, r := range raw {
+			if r < '0' || r > '9' {
+				return "", 0, &model.StatusError{Status: 400, Msg: "La categoría no es válida."}
+			}
+			id = id*10 + int64(r-'0')
+		}
+		if id < 1 {
+			return "", 0, &model.StatusError{Status: 400, Msg: "La categoría no es válida."}
+		}
+		return "one", id, nil
+	}
+}
+
+func cleanName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || utf8.RuneCountInString(name) > 120 {
+		return "", &model.StatusError{Status: 400, Msg: "El nombre es obligatorio y debe tener hasta 120 caracteres."}
+	}
+	return name, nil
+}
+
+func cleanProduct(in model.Product) (model.Product, error) {
+	name, err := cleanName(in.Name)
+	if err != nil {
+		return model.Product{}, err
+	}
+	in.Name = name
+	in.Description = strings.TrimSpace(in.Description)
+	if utf8.RuneCountInString(in.Description) > 4000 {
+		return model.Product{}, &model.StatusError{Status: 400, Msg: "La descripción es demasiado larga."}
+	}
+	if in.Price < 0 {
+		return model.Product{}, &model.StatusError{Status: 400, Msg: "El precio no puede ser negativo."}
+	}
+	if in.CategoryID != nil && *in.CategoryID < 1 {
+		in.CategoryID = nil
+	}
+	return in, nil
+}
+
+func slugify(name string) string {
+	name = strings.ToLower(strings.TrimSpace(name))
+	name = strings.NewReplacer(
+		"á", "a", "à", "a", "ä", "a", "â", "a",
+		"é", "e", "è", "e", "ë", "e", "ê", "e",
+		"í", "i", "ì", "i", "ï", "i", "î", "i",
+		"ó", "o", "ò", "o", "ö", "o", "ô", "o",
+		"ú", "u", "ù", "u", "ü", "u", "û", "u",
+		"ñ", "n", "ç", "c",
+	).Replace(name)
+	var b strings.Builder
+	hyphen := false
+	for _, r := range name {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			hyphen = false
+			continue
+		}
+		if !hyphen && b.Len() > 0 {
+			b.WriteByte('-')
+			hyphen = true
+		}
+	}
+	return strings.Trim(b.String(), "-")
+}
+
+// shortcut: 20 slugs por nombre, cambiar el nombre cuando se agoten.
+func trySlugs(base string, fn func(string) error) error {
+	if base == "" {
+		return &model.StatusError{Status: 400, Msg: "El nombre no sirve para la dirección del catálogo."}
+	}
+	var err error
+	for i := 0; i < 20; i++ {
+		slug := base
+		if i > 0 {
+			slug = fmt.Sprintf("%s-%d", base, i+1)
+		}
+		err = fn(slug)
+		if err == nil || !isUnique(err) {
+			return err
+		}
+	}
+	return &model.StatusError{Status: 409, Msg: "Ya hay demasiados elementos con ese nombre."}
+}
+
+func isUnique(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+func isForeignKey(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23503"
+}
+
+func mapCategory(err error) error {
+	if isForeignKey(err) {
+		return &model.StatusError{Status: 400, Msg: "La categoría no existe."}
+	}
+	return err
+}

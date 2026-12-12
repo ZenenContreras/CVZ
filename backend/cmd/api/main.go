@@ -34,10 +34,14 @@ func main() {
 		log.Fatalf("migrate: %v", err)
 	}
 
-	catalog := handler.NewCatalog(service.NewCatalog(repository.NewCatalog(pool)))
+	repo := repository.NewCatalog(pool)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.Health(pool))
-	catalog.Register(mux)
+	handler.NewCatalog(service.NewCatalog(repo)).Register(mux)
+	handler.NewAdmin(service.NewAdmin(repo), cfg.AdminPassword).Register(mux)
+	if cfg.AdminPassword == "" {
+		log.Print("ADMIN_PASSWORD is empty; admin writes are disabled")
+	}
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,
