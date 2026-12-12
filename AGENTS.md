@@ -19,3 +19,7 @@ Antes de escribir, corregir, revisar o elegir una dependencia, carga y sigue [.c
 ## Atajo vigente
 
 La paginación de productos usa `OFFSET`. Si una categoría pasa de decenas de miles de filas, pasar a keyset con el último `id`.
+
+## Carrito y variaciones
+
+En la ficha, el clic de variación es estado local (`ProductBuy`), no `router`. `/p/{slug}/{variacion}` solo para enlace directo. La tarjeta agrega desde 1 (`mix`); el mínimo se valida en el pedido al armar WhatsApp, agrupando por `code`. `setQty` no fuerza el mínimo.

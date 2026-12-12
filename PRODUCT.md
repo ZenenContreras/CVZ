@@ -22,21 +22,22 @@ Es el mostrador de la galería, no un marketplace. El catálogo es el de la tien
 
 La tienda está en la Carrera 7 #18B-23, Galería, Valledupar, Cesar. Atiende de lunes a sábado, 8:00 a. m. a 4:40 p. m. Los pedidos van al WhatsApp +57 310 780 0741 (el enlace público del Instagram, wa.link/dyjkxl). Se presenta como mayorista de hogar, belleza y variedades, con precios competitivos.
 
-El catálogo vive en Postgres y lo pinta Next. Las categorías son un árbol (`parent_id`). Listar una categoría incluye los productos de sus subcategorías. Hoy la semilla trae unas pocas categorías de prueba; el surtido previsto es mucho más amplio (Belleza, Dulcería, Barbería, Papelería, Peluches, Plásticos, Ferretería, Piñatería y otras). Se esperan como mínimo unos 500 productos. Los precios son enteros en pesos colombianos. Un producto está disponible o agotado.
+El catálogo vive en Postgres y lo pinta Next. Las categorías son un árbol (`parent_id`). Listar una categoría incluye los productos de sus subcategorías. Hoy la semilla trae unas pocas categorías de prueba; el surtido previsto es mucho más amplio (Belleza, Dulcería, Barbería, Papelería, Peluches, Plásticos, Ferretería, Piñatería y otras). Se esperan como mínimo unos 500 productos. Los precios son enteros en pesos colombianos. Un producto está disponible o agotado. Puede tener cantidad mínima, precios por tramo (6 y 12) y variaciones (p. ej. colores) con foto propia.
 
-Más adelante habrá administrador y subadministradores que carguen productos y editen categorías. Esta etapa es solo la tienda. El navegador no llama al API: Next hace el fetch en el servidor.
+Hay un administrador en `/admin` para categorías, productos y variaciones. El navegador de la tienda no llama al API: Next hace el fetch en el servidor.
 
 Inferido: buena parte del tráfico llega desde Instagram, en el teléfono.
 
 ## Capabilities and Constraints
 
-- Carrito en `localStorage`. No hay registro, login ni pasarela.
+- Carrito en `localStorage`. No hay registro, login ni pasarela de la tienda.
+- Desde la tarjeta se puede agregar de a 1 aunque el producto tenga mínimo. El pedido agrupa por código: el mínimo y el descuento por tramo suman entre variaciones. WhatsApp no abre si falta el mínimo; el aviso en rojo solo sale cuando falta.
+- Elegir una variación en la ficha cambia la foto al instante, sin otra página. La URL con variación es para el enlace directo.
 - El checkout pide recoger en tienda o domicilio. Domicilio exige la dirección. Recoger muestra la dirección del almacén. «Completar compra» abre WhatsApp con el pedido escrito.
 - El costo y la zona de domicilio no están definidos: la tienda los confirma en el chat. No se inventan.
-- No hay fotos de producto en el esquema. No se fabrican.
 - La paginación es de 24, con `OFFSET`, tope 100.
-- `cacheComponents` está activo: el fetch va dentro de `<Suspense>`.
-- El API no tiene CORS ni búsqueda. Las categorías y los productos salen del API, no van fijos en la interfaz, para que el administrador futuro los cambie sin tocar la tienda.
+- `cacheComponents` está activo: el fetch va dentro de `<Suspense>`; las pantallas usan skeletons, no textos de «Cargando…».
+- El API no tiene CORS. Categorías, productos y variaciones salen del API; el admin los edita sin tocar el código de la tienda.
 - Textos de la tienda en español. `lang="es"`.
 
 ## Brand Commitments
@@ -53,4 +54,4 @@ Biografía observada en @cvz_s.a.s: mayorista de hogar, belleza y variedades; pr
 - Un pedido es un mensaje de WhatsApp que la tienda puede despachar.
 - Nadie crea una cuenta para comprar.
 - Con cientos de productos, la tienda pagina, pinta en el servidor y no carga peso de más.
-- Lo que el administrador editará (categorías, productos, precios, disponibilidad) se lee del API.
+- Lo que el administrador edita (categorías, productos, precios, disponibilidad, variaciones) se lee del API.

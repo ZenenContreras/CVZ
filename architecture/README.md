@@ -23,19 +23,30 @@ flowchart LR
 ```
 frontend/components/layout/Header.tsx       sello y nombre, vuelve al inicio
 frontend/components/catalog/CategoryRail.tsx  fila de categorías y, en una categoría, sus hijas
-frontend/components/catalog/ProductCard.tsx   foto, código, nombre, precio COP, disponible o agotado, agregar
+frontend/components/catalog/ProductCard.tsx   foto, código, Min N u, nombre, precio COP, agregar desde 1
 frontend/components/catalog/ProductSearch.tsx búsqueda por código o nombre
 frontend/components/catalog/ProductGrid.tsx   grilla de fichas
 frontend/components/catalog/Pagination.tsx    anterior / siguiente
+frontend/components/cart/ProductBuy.tsx       ficha: foto, variaciones en estado local, agregar
 frontend/components/cart/CartProvider.tsx     carrito en localStorage y barra de pedido
-frontend/app/pedido/page.tsx                  recoger o domicilio, abre WhatsApp
+frontend/components/cart/Pedido.tsx           recoger o domicilio, mínimos por referencia, WhatsApp
+frontend/app/pedido/page.tsx                  monta Pedido
 
-frontend/app/page.tsx           fila de categorías y primera página de productos
-frontend/app/c/[slug]/page.tsx  esa categoría, sus hijas y sus productos
-frontend/app/p/[slug]/page.tsx  ficha
-frontend/lib/api.ts             fetch al API, solo en servidor
-frontend/lib/order.ts           total y texto del pedido
+frontend/app/page.tsx                    fila de categorías y primera página de productos
+frontend/app/c/[slug]/page.tsx           esa categoría, sus hijas y sus productos
+frontend/app/p/[slug]/page.tsx           ficha
+frontend/app/p/[slug]/[variacion]/page.tsx  enlace directo a una variación
+frontend/lib/api.ts                      fetch al API, solo en servidor
+frontend/lib/order.ts                    total, grupos por código, texto del pedido
 ```
+
+## Variaciones y carrito
+
+Un producto puede tener filas en `product_variants` (nombre, foto, `available`) y un `variant_label` (p. ej. Color). En la ficha, elegir variación solo cambia foto y opción en el cliente: no hace `router` ni recarga. La ruta `/p/{slug}/{variacion}` sirve para abrir el enlace directo o el del pedido.
+
+`min_qty` y los precios por tramo (`price_6`, `price_12`) viven en el producto. En el pedido, las líneas del mismo `code` suman juntas para el mínimo y para el tramo. La tarjeta agrega desde 1; la ficha, si no hay varias variaciones para mezclar, arranca en el mínimo. Cambiar cantidad en el carrito no fuerza el mínimo: WhatsApp queda bloqueado hasta cumplirlo, con aviso en rojo solo si falta.
+
+El admin (`/admin`) edita categorías, productos y variaciones.
 
 ## Backend
 
@@ -52,8 +63,10 @@ migrations                      SQL embebido, aplicado al arrancar
 
 `categories`: `parent_id` nulo es raíz. `slug` único.
 
-`products`: categoría opcional, precio en pesos enteros, `available` si hay o no, `active` para ocultar sin borrar, `code` (texto del almacén, único si no está vacío) e `image` (ruta `/imagenes/{id}.jpg`). El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías. `q` busca el código exacto y, si no, el nombre.
+`products`: categoría opcional, precio en pesos enteros, `price_6` / `price_12` opcionales (tramos), `min_qty` (≥ 1), `available` si hay o no, `active` para ocultar sin borrar, `code` (texto del almacén, único si no está vacío), `variant_label` e `image` (ruta `/imagenes/{id}.jpg`). El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías. `q` busca el código exacto y, si no, el nombre.
 
-Índices: `categories(parent_id)`, `products(category_id)` donde `active`, y `lower(code)` donde el código no está vacío.
+`product_variants`: `product_id`, `name` (único por producto sin importar mayúsculas), `image` opcional, `available`. Si hay variantes, la foto del listado puede salir de la primera con imagen.
+
+Índices: `categories(parent_id)`, `products(category_id)` donde `active`, `lower(code)` donde el código no está vacío, y `(product_id, lower(name))` en variantes.
 
 Página de 24, tope 100, con `OFFSET`. Con unos 3000 productos alcanza. Ese `OFFSET` se cambia por keyset si una categoría crece a decenas de miles. La búsqueda por nombre recorre las filas; un índice trigram entra cuando eso se ponga lento, no antes. No hay Redis.

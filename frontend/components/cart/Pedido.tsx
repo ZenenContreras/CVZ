@@ -121,7 +121,7 @@ export function Pedido() {
                       groupQty={group.qty}
                       title={shared && cartLine.variant ? cartLine.variant : lineLabel(cartLine)}
                       href={variantPath(cartLine.slug, cartLine.variant)}
-                      floor={shared ? 1 : cartLine.min_qty && cartLine.min_qty > 0 ? cartLine.min_qty : 1}
+                      floor={1}
                       showMin={!shared && group.qty < group.min && (cartLine.min_qty ?? 1) > 1}
                       showHint={!shared}
                       onQty={setQty}

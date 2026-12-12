@@ -116,14 +116,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       write(next);
     },
     setQty(id, qty, variantId = 0) {
+      // Min is enforced at WhatsApp, not here: the card can start from 1.
       if (!Number.isInteger(qty) || qty < 1) return;
       const prev = parse(readStorage());
       write(
         prev.map((line) => {
           if (line.id !== id || (line.variant_id ?? 0) !== variantId) return line;
-          const alone = prev.filter((item) => sameGroup(item, line)).length === 1;
-          const min = alone && line.min_qty && line.min_qty > 0 ? line.min_qty : 1;
-          if (qty < min) return line;
           return { ...line, qty };
         }),
       );
@@ -270,11 +268,4 @@ function isLine(value: unknown): value is CartLine {
     Number.isInteger(line.qty) &&
     line.qty > 0
   );
-}
-
-function sameGroup(a: CartLine, b: CartLine) {
-  const codeA = (a.code ?? "").trim().toLowerCase();
-  const codeB = (b.code ?? "").trim().toLowerCase();
-  if (codeA && codeB) return codeA === codeB;
-  return a.id === b.id;
 }

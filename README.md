@@ -49,8 +49,8 @@ Los precios son enteros en pesos colombianos. Un slug que no existe responde 404
 
 ```
 backend/     handler → service → repository → model, SQL en migrations/
-frontend/    App Router: /, /c/[slug], /p/[slug]
-architecture/  mapa de componentes y tablas
+frontend/    App Router: /, /c/[slug], /p/[slug], /p/[slug]/[variacion], /pedido, /admin
+architecture/  mapa de componentes, tablas, variaciones y carrito
 ```
 
 Las reglas para quien edite el repo están en [AGENTS.md](AGENTS.md).
