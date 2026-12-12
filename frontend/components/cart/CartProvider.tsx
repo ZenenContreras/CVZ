@@ -14,6 +14,9 @@ export type CartLine = {
   min_qty?: number;
   price_6?: number | null;
   price_12?: number | null;
+  image?: string;
+  code?: string;
+  variant?: string;
 };
 
 type Addable = {
@@ -24,6 +27,9 @@ type Addable = {
   min_qty?: number;
   price_6?: number | null;
   price_12?: number | null;
+  image?: string;
+  code?: string;
+  variant?: string;
 };
 
 type Cart = {
@@ -64,13 +70,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const cart: Cart = {
     lines,
     ready,
-    count: lines.reduce((sum, line) => sum + line.qty, 0),
+    count: lines.length,
     total: orderTotal(lines),
     add(product, qty) {
       const min = product.min_qty && product.min_qty > 0 ? product.min_qty : 1;
       const amount = Number.isInteger(qty) && qty !== undefined && qty > 0 ? qty : min;
       const prev = parse(readStorage());
       const index = prev.findIndex((line) => line.id === product.id);
+      const extras = {
+        min_qty: min,
+        price_6: product.price_6 ?? null,
+        price_12: product.price_12 ?? null,
+        image: product.image ?? "",
+        code: product.code ?? "",
+        variant: product.variant ?? "",
+        price: product.price,
+      };
       if (index === -1) {
         write([
           ...prev,
@@ -78,11 +93,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
             id: product.id,
             slug: product.slug,
             name: product.name,
-            price: product.price,
-            qty: Math.max(amount, min),
-            min_qty: min,
-            price_6: product.price_6 ?? null,
-            price_12: product.price_12 ?? null,
+            qty: Math.max(amount, product.code ? 1 : min),
+            ...extras,
           },
         ]);
         return;
@@ -91,20 +103,21 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const current = next[index];
       next[index] = {
         ...current,
+        ...extras,
         qty: current.qty + amount,
-        min_qty: min,
-        price_6: product.price_6 ?? null,
-        price_12: product.price_12 ?? null,
-        price: product.price,
       };
       write(next);
     },
     setQty(id, qty) {
       if (!Number.isInteger(qty) || qty < 1) return;
+      const prev = parse(readStorage());
       write(
-        parse(readStorage()).map((line) => {
+        prev.map((line) => {
           if (line.id !== id) return line;
-          const min = line.min_qty && line.min_qty > 0 ? line.min_qty : 1;
+          const code = (line.code ?? "").trim().toLowerCase();
+          const alone =
+            !code || prev.filter((item) => (item.code ?? "").trim().toLowerCase() === code).length === 1;
+          const min = alone && line.min_qty && line.min_qty > 0 ? line.min_qty : 1;
           if (qty < min) return line;
           return { ...line, qty };
         }),
@@ -122,22 +135,44 @@ export function ShopFrame({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "";
   const { count } = useCart();
   const [shown, setShown] = useState(false);
-  // The server HTML has no bar. Showing localStorage on the first client render breaks hydration.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShown(true);
   }, []);
-  const bar =
-    shown &&
-    count > 0 &&
-    !path.startsWith("/admin") &&
-    !path.startsWith("/pedido") &&
-    !path.startsWith("/p/");
+  const bar = shown && count > 0 && !path.startsWith("/admin") && !path.startsWith("/pedido");
   return (
     <>
       <div className={bar ? "pb-16" : undefined}>{children}</div>
       {bar ? <OrderBar /> : null}
     </>
+  );
+}
+
+export function CartLink() {
+  const { count } = useCart();
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setShown(true);
+  }, []);
+  const n = shown ? count : 0;
+  return (
+    <Link
+      href="/pedido"
+      className="relative shrink-0"
+      aria-label={n === 0 ? "Pedido" : n === 1 ? "Pedido, 1 producto" : `Pedido, ${n} productos`}
+    >
+      <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="1.25" aria-hidden="true">
+        <path d="M3.5 5.5h1.8l1.4 9.2h10.4l1.6-6.8H7.2" />
+        <circle cx="9.2" cy="18.2" r="1.2" />
+        <circle cx="16.2" cy="18.2" r="1.2" />
+      </svg>
+      {n > 0 ? (
+        <span className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center bg-ink px-1 text-[10px] leading-none text-paper tabular-nums">
+          {n}
+        </span>
+      ) : null}
+    </Link>
   );
 }
 
@@ -149,7 +184,7 @@ function OrderBar() {
         href="/pedido"
         className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 text-sm"
       >
-        <span>{count === 1 ? "1 unidad" : `${count} unidades`}</span>
+        <span>{count === 1 ? "1 producto" : `${count} productos`}</span>
         <span className="tabular-nums">{formatCOP(total)}</span>
         <span className="font-medium">Ver pedido</span>
       </Link>

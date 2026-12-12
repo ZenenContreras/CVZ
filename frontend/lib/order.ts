@@ -5,11 +5,16 @@ export const STORE = {
 };
 
 export type OrderLine = {
+  id?: number;
   name: string;
   price: number;
   qty: number;
   price_6?: number | null;
   price_12?: number | null;
+  code?: string;
+  variant?: string;
+  image?: string;
+  min_qty?: number;
 };
 
 export type Delivery = {
@@ -18,6 +23,14 @@ export type Delivery = {
   neighborhood: string;
   phone: string;
   notes?: string;
+};
+
+export type ReferenceGroup = {
+  key: string;
+  code: string;
+  min: number;
+  qty: number;
+  lines: OrderLine[];
 };
 
 export function formatCOP(price: number) {
@@ -43,6 +56,51 @@ export function orderTotal(lines: OrderLine[]) {
   return lines.reduce((sum, line) => sum + unitPrice(line) * line.qty, 0);
 }
 
+export function referenceGroups(lines: OrderLine[]): ReferenceGroup[] {
+  const groups = new Map<string, ReferenceGroup>();
+  const solo: ReferenceGroup[] = [];
+  for (const line of lines) {
+    const code = (line.code ?? "").trim();
+    if (!code) {
+      solo.push({
+        key: `id:${line.name}:${solo.length}`,
+        code: "",
+        min: line.min_qty && line.min_qty > 0 ? line.min_qty : 1,
+        qty: line.qty,
+        lines: [line],
+      });
+      continue;
+    }
+    const key = code.toLowerCase();
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, {
+        key,
+        code,
+        min: line.min_qty && line.min_qty > 0 ? line.min_qty : 1,
+        qty: line.qty,
+        lines: [line],
+      });
+      continue;
+    }
+    current.qty += line.qty;
+    current.lines.push(line);
+    if (line.min_qty && line.min_qty > current.min) current.min = line.min_qty;
+  }
+  const shared = [...groups.values()].filter((group) => group.lines.length > 1);
+  const singles = [...groups.values()]
+    .filter((group) => group.lines.length === 1)
+    .map((group) => ({
+      ...group,
+      key: `solo:${group.key}`,
+    }));
+  return [...shared, ...singles, ...solo];
+}
+
+export function referenceComplete(lines: OrderLine[]) {
+  return referenceGroups(lines).every((group) => group.qty >= group.min);
+}
+
 export function orderMessage(input: {
   lines: OrderLine[];
   fulfillment: "pickup" | "delivery";
@@ -59,7 +117,8 @@ export function orderMessage(input: {
     "",
     ...lines.map((line) => {
       const unit = unitPrice(line);
-      return `${line.name} x${line.qty} — ${formatCOP(unit * line.qty)}`;
+      const label = line.variant ? `${line.name} (${line.variant})` : line.name;
+      return `${label} x${line.qty} — ${formatCOP(unit * line.qty)}`;
     }),
     "",
     `Total: ${formatCOP(orderTotal(lines))}`,

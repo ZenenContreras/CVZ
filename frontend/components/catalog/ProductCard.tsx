@@ -13,20 +13,29 @@ export function ProductCard({ product }: { product: Product }) {
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col gap-2">
-        {product.code ? <p className="text-sm tabular-nums">{product.code}</p> : null}
+        {product.code ? (
+          <p className="text-sm tabular-nums">
+            {product.code}
+            {product.variant ? ` · ${product.variant}` : ""}
+          </p>
+        ) : null}
         <h2 className="text-base font-medium leading-6">
           <Link href={`/p/${product.slug}`} className="hover:underline">
             {product.name}
           </Link>
         </h2>
-        <p className="text-base tabular-nums">{formatCOP(product.price)}</p>
+        <p className="text-base tabular-nums">{formatCOP(product.price)} c/u</p>
         {product.price_6 != null ? (
-          <p className="text-sm tabular-nums">6 unidades {formatCOP(product.price_6)}</p>
+          <p className="text-sm tabular-nums">6 unidades {formatCOP(product.price_6)} c/u</p>
         ) : null}
         {product.price_12 != null ? (
-          <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)}</p>
+          <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)} c/u</p>
         ) : null}
-        {min > 0 ? <p className="text-sm">Mínimo {min} unidades</p> : null}
+        {min > 0 ? (
+          <p className="text-sm tabular-nums">
+            Mínimo {min} unidades: {formatCOP(product.price)} c/u
+          </p>
+        ) : null}
         <p className={`text-sm ${product.available ? "" : "text-sold"}`}>
           {product.available ? "Disponible" : "Agotado"}
         </p>

@@ -2,8 +2,18 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useCart } from "@/components/cart/CartProvider";
-import { formatCOP, orderMessage, orderTotal, STORE, unitPrice, whatsappURL } from "@/lib/order";
+import { useCart, type CartLine } from "@/components/cart/CartProvider";
+import { BackLink } from "@/components/catalog/BackButton";
+import {
+  formatCOP,
+  orderMessage,
+  orderTotal,
+  referenceComplete,
+  referenceGroups,
+  STORE,
+  unitPrice,
+  whatsappURL,
+} from "@/lib/order";
 
 export function Pedido() {
   const { lines, ready, setQty, remove } = useCart();
@@ -24,18 +34,19 @@ export function Pedido() {
   if (lines.length === 0) {
     return (
       <div className="mx-auto max-w-6xl px-4 py-16">
-        <h1 className="text-2xl font-medium tracking-tight">Pedido</h1>
+        <BackLink />
+        <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
         <p className="mt-4 text-sm">Todavía no hay productos.</p>
-        <Link href="/" className="mt-6 inline-block text-sm underline underline-offset-4">
-          Volver al catálogo
-        </Link>
       </div>
     );
   }
 
+  const groups = referenceGroups(lines);
+  const incompleteRefs = !referenceComplete(lines);
   const deliveryIncomplete =
     mode === "delivery" &&
     (address.trim() === "" || neighborhood.trim() === "" || phone.trim() === "");
+  const blocked = deliveryIncomplete || incompleteRefs;
   const message = orderMessage({
     lines,
     fulfillment: mode,
@@ -50,64 +61,45 @@ export function Pedido() {
           }
         : undefined,
   });
-  const href = deliveryIncomplete ? "#direccion" : whatsappURL(message);
+  const href = blocked ? "#pedido" : whatsappURL(message);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-8 pb-16">
-      <h1 className="text-2xl font-medium tracking-tight">Pedido</h1>
-      <ul className="mt-8 border-t border-line">
-        {lines.map((line) => {
-          const min = line.min_qty ?? 1;
-          const unit = unitPrice(line);
-          const discounted = unit < line.price;
+    <div id="pedido" className="mx-auto max-w-6xl px-4 pt-8 pb-16">
+      <BackLink />
+      <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
+      <div className="mt-8 space-y-8 border-t border-line">
+        {groups.map((group) => {
+          const shared = group.lines.length > 1 && group.code !== "";
           return (
-            <li key={line.id} className="border-b border-line py-5">
-              <div className="flex items-baseline justify-between gap-4">
-                <Link href={`/p/${line.slug}`} className="font-medium hover:underline">
-                  {line.name}
-                </Link>
-                <p className="shrink-0 tabular-nums">{formatCOP(unit * line.qty)}</p>
-              </div>
-              <p className="mt-1 text-sm tabular-nums">
-                {discounted ? (
-                  <>
-                    <span className="mr-2 line-through">{formatCOP(line.price)}</span>
-                    <span>{formatCOP(unit)}</span>
-                  </>
-                ) : (
-                  formatCOP(line.price)
-                )}
-              </p>
-              {min > 1 ? <p className="mt-1 text-sm">Mínimo {min} unidades</p> : null}
-              <div className="mt-4 flex items-center">
-                <div className="flex items-center border border-line">
-                  <button
-                    type="button"
-                    className="h-11 w-11 text-lg"
-                    aria-label={`Quitar uno de ${line.name}`}
-                    disabled={line.qty <= min}
-                    onClick={() => setQty(line.id, line.qty - 1)}
-                  >
-                    −
-                  </button>
-                  <span className="w-8 text-center text-sm tabular-nums">{line.qty}</span>
-                  <button
-                    type="button"
-                    className="h-11 w-11 text-lg"
-                    aria-label={`Sumar uno de ${line.name}`}
-                    onClick={() => setQty(line.id, line.qty + 1)}
-                  >
-                    +
-                  </button>
+            <section key={group.key} className="border-b border-line pb-6">
+              {shared ? (
+                <div className="pt-5">
+                  <p className="font-medium">Referencia {group.code}</p>
+                  <p className={`mt-1 text-sm ${group.qty < group.min ? "text-sold" : ""}`}>
+                    Llevas {group.qty} de {group.min}
+                    {group.qty < group.min ? ` · Faltan ${group.min - group.qty}` : ""}
+                  </p>
                 </div>
-                <button type="button" className="ml-auto h-11 px-3 text-sm" onClick={() => remove(line.id)}>
-                  Quitar
-                </button>
-              </div>
-            </li>
+              ) : null}
+              <ul>
+                {group.lines.map((line) => {
+                  const cartLine = line as CartLine;
+                  return (
+                    <LineRow
+                      key={cartLine.id}
+                      line={cartLine}
+                      floor={shared ? 1 : cartLine.min_qty && cartLine.min_qty > 0 ? cartLine.min_qty : 1}
+                      showMin={!shared && (cartLine.min_qty ?? 1) > 1}
+                      onQty={setQty}
+                      onRemove={remove}
+                    />
+                  );
+                })}
+              </ul>
+            </section>
           );
         })}
-      </ul>
+      </div>
       <p className="mt-6 flex items-baseline justify-between text-lg">
         <span>Total</span>
         <span className="tabular-nums">{formatCOP(orderTotal(lines))}</span>
@@ -202,9 +194,7 @@ export function Pedido() {
           <label className="block" htmlFor="notas">
             <span className="flex items-baseline justify-between gap-3 text-sm">
               <span>Notas para el domiciliario</span>
-              <span className="tabular-nums">
-                {Array.from(notes).length}/200
-              </span>
+              <span className="tabular-nums">{Array.from(notes).length}/200</span>
             </span>
             <textarea
               id="notas"
@@ -235,17 +225,93 @@ export function Pedido() {
 
       <a
         href={href}
-        target={deliveryIncomplete ? undefined : "_blank"}
+        target={blocked ? undefined : "_blank"}
         rel="noopener noreferrer"
         className="mt-8 flex h-12 items-center justify-center bg-ink text-sm text-paper"
         onClick={(event) => {
-          if (!deliveryIncomplete) return;
+          if (!blocked) return;
           event.preventDefault();
+          if (incompleteRefs) {
+            setError("Completa el mínimo de cada referencia antes de pedir.");
+            return;
+          }
           setError("Completa la dirección, el barrio y el teléfono.");
         }}
       >
         Completar compra en WhatsApp
       </a>
     </div>
+  );
+}
+
+function LineRow({
+  line,
+  floor,
+  showMin,
+  onQty,
+  onRemove,
+}: {
+  line: CartLine;
+  floor: number;
+  showMin: boolean;
+  onQty: (id: number, qty: number) => void;
+  onRemove: (id: number) => void;
+}) {
+  const unit = unitPrice(line);
+  const discounted = unit < line.price;
+  return (
+    <li className="py-5">
+      <div className="flex gap-4">
+        {line.image ? (
+          // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
+          <img src={line.image} alt="" className="size-16 shrink-0 object-cover" />
+        ) : null}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-4">
+            <Link href={`/p/${line.slug}`} className="font-medium hover:underline">
+              {line.name}
+              {line.variant ? ` · ${line.variant}` : ""}
+            </Link>
+            <p className="shrink-0 tabular-nums">{formatCOP(unit * line.qty)}</p>
+          </div>
+          <p className="mt-1 text-sm tabular-nums">
+            {discounted ? (
+              <>
+                <span className="mr-2 line-through">{formatCOP(line.price)}</span>
+                <span>{formatCOP(unit)}</span>
+              </>
+            ) : (
+              formatCOP(line.price)
+            )}
+          </p>
+          {showMin ? <p className="mt-1 text-sm">Mínimo {line.min_qty} unidades</p> : null}
+          <div className="mt-4 flex items-center">
+            <div className="flex items-center border border-line">
+              <button
+                type="button"
+                className="h-11 w-11 text-lg"
+                aria-label={`Quitar uno de ${line.name}`}
+                disabled={line.qty <= floor}
+                onClick={() => onQty(line.id, line.qty - 1)}
+              >
+                −
+              </button>
+              <span className="w-8 text-center text-sm tabular-nums">{line.qty}</span>
+              <button
+                type="button"
+                className="h-11 w-11 text-lg"
+                aria-label={`Sumar uno de ${line.name}`}
+                onClick={() => onQty(line.id, line.qty + 1)}
+              >
+                +
+              </button>
+            </div>
+            <button type="button" className="ml-auto h-11 px-3 text-sm" onClick={() => onRemove(line.id)}>
+              Quitar
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
   );
 }

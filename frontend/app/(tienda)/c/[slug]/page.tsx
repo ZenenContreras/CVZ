@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { CatalogSection } from "@/components/catalog/CatalogSection";
-import { CategoryFilters } from "@/components/catalog/CategoryFilters";
+import { PriceFilter } from "@/components/catalog/PriceFilter";
 import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
 import { getCategory, getProducts, intFrom, pageFrom, textFrom } from "@/lib/api";
 
@@ -21,7 +21,7 @@ export default function CategoryPage({ params, searchParams }: CategoryParams) {
     <Suspense
       fallback={
         <section className="mx-auto max-w-6xl pt-10 pb-8">
-          <div className="h-10 w-56 bg-line mx-4 mb-8" aria-hidden="true" />
+          <div className="mx-4 mb-8 h-10 w-56 bg-line" aria-hidden="true" />
           <ProductGridSkeleton />
         </section>
       }
@@ -39,17 +39,29 @@ async function CategoryShell({ params, searchParams }: CategoryParams) {
 
   const query = await searchParams;
   const path = `/c/${slug}`;
+  const minPrice = intFrom(query.min_price);
+  const maxPrice = intFrom(query.max_price);
+  const sub = textFrom(query.subcategoria);
+  const child = category.children.find((item) => item.slug === sub);
 
   return (
     <section className="mx-auto max-w-6xl pt-10 pb-8">
-      <h1 className="px-4 pb-8 text-3xl font-medium tracking-tight sm:text-4xl">{category.name}</h1>
-      <CategoryFilters
-        path={path}
-        subs={category.children}
-        subcategoria={textFrom(query.subcategoria) || undefined}
-        minPrice={intFrom(query.min_price)}
-        maxPrice={intFrom(query.max_price)}
-      />
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 px-4">
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{category.name}</h1>
+        {category.price_min != null && category.price_max != null ? (
+          <PriceFilter
+            path={path}
+            minBound={category.price_min}
+            maxBound={category.price_max}
+            minPrice={minPrice}
+            maxPrice={maxPrice}
+            query={{
+              q: textFrom(query.q) || undefined,
+              subcategoria: child ? child.slug : undefined,
+            }}
+          />
+        ) : null}
+      </div>
       <Suspense fallback={<ProductGridSkeleton />}>
         <CategoryProducts slug={slug} category={category} searchParams={searchParams} />
       </Suspense>

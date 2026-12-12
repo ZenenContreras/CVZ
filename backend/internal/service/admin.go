@@ -21,6 +21,7 @@ type AdminStore interface {
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
+	ProductsByCode(ctx context.Context, code string, exceptID int64) ([]model.Product, error)
 	ListAdminProducts(ctx context.Context, mode string, categoryID int64, query, pattern string, limit, offset int) ([]model.Product, int, error)
 	SetProductImage(ctx context.Context, id int64, path string) error
 }
@@ -39,9 +40,13 @@ func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64
 	if err != nil {
 		return model.Category{}, err
 	}
-	parentID, err = s.requireRootParent(ctx, 0, parentID)
-	if err != nil {
-		return model.Category{}, err
+	if parentID != nil && *parentID > 0 {
+		parentID, err = s.requireRootParent(ctx, 0, parentID)
+		if err != nil {
+			return model.Category{}, err
+		}
+	} else {
+		parentID = nil
 	}
 	var saved model.Category
 	err = trySlugs(slugify(name), func(slug string) error {
@@ -118,6 +123,9 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 	if err != nil {
 		return model.Product{}, err
 	}
+	if err := s.checkVariantMin(ctx, in); err != nil {
+		return model.Product{}, err
+	}
 	var saved model.Product
 	err = trySlugs(slugify(in.Name), func(slug string) error {
 		in.Slug = slug
@@ -125,7 +133,7 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 		saved, insertErr = s.store.InsertProduct(ctx, in)
 		return insertErr
 	})
-	return saved, err
+	return saved, mapWrite(err)
 }
 
 func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Product, error) {
@@ -136,8 +144,30 @@ func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Prod
 	if in.ID < 1 {
 		return model.Product{}, model.ErrNotFound
 	}
+	if err := s.checkVariantMin(ctx, in); err != nil {
+		return model.Product{}, err
+	}
 	saved, err := s.store.UpdateProduct(ctx, in)
 	return saved, mapWrite(err)
+}
+
+func (s *Admin) checkVariantMin(ctx context.Context, in model.Product) error {
+	if in.Code == "" {
+		return nil
+	}
+	others, err := s.store.ProductsByCode(ctx, in.Code, in.ID)
+	if err != nil {
+		return err
+	}
+	for _, other := range others {
+		if other.MinQty != in.MinQty {
+			return &model.StatusError{
+				Status: 400,
+				Msg:    "El mínimo de compra tiene que ser el mismo en todas las variaciones de esa referencia.",
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
@@ -226,6 +256,11 @@ func cleanProduct(in model.Product) (model.Product, error) {
 		return model.Product{}, err
 	}
 	in.Code = code
+	variant, err := cleanVariant(in.Variant)
+	if err != nil {
+		return model.Product{}, err
+	}
+	in.Variant = variant
 	in.Description = strings.TrimSpace(in.Description)
 	if utf8.RuneCountInString(in.Description) > 4000 {
 		return model.Product{}, &model.StatusError{Status: 400, Msg: "La descripción es demasiado larga."}
@@ -309,8 +344,8 @@ func trySlugs(base string, fn func(string) error) error {
 		if err == nil {
 			return nil
 		}
-		if uniqueConstraint(err) == "products_code_lower_idx" {
-			return &model.StatusError{Status: 409, Msg: "Ese código ya está usado."}
+		if uniqueConstraint(err) == "products_code_variant_lower_idx" {
+			return &model.StatusError{Status: 409, Msg: "Esa referencia y variación ya están usadas."}
 		}
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -345,9 +380,22 @@ func cleanCode(code string) (string, error) {
 	return code, nil
 }
 
+func cleanVariant(variant string) (string, error) {
+	for _, r := range variant {
+		if r < 32 || r == 127 {
+			return "", &model.StatusError{Status: 400, Msg: "La variación tiene caracteres que no se pueden usar."}
+		}
+	}
+	variant = strings.TrimSpace(variant)
+	if utf8.RuneCountInString(variant) > 40 {
+		return "", &model.StatusError{Status: 400, Msg: "La variación debe tener hasta 40 caracteres."}
+	}
+	return variant, nil
+}
+
 func mapWrite(err error) error {
-	if uniqueConstraint(err) == "products_code_lower_idx" {
-		return &model.StatusError{Status: 409, Msg: "Ese código ya está usado."}
+	if uniqueConstraint(err) == "products_code_variant_lower_idx" {
+		return &model.StatusError{Status: 409, Msg: "Esa referencia y variación ya están usadas."}
 	}
 	return mapCategory(err)
 }

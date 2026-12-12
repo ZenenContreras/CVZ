@@ -11,8 +11,10 @@ type CatalogStore interface {
 	ListCategories(ctx context.Context) ([]model.Category, error)
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
+	PriceBounds(ctx context.Context, categorySlug string) (min, max int64, err error)
 	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
+	ProductsByCode(ctx context.Context, code string, exceptID int64) ([]model.Product, error)
 }
 
 type Catalog struct {
@@ -44,6 +46,14 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 		kids = []model.Category{}
 	}
 	cat.Children = kids
+	min, max, err := s.store.PriceBounds(ctx, slug)
+	if err != nil {
+		return model.Category{}, err
+	}
+	if max > 0 {
+		cat.PriceMin = &min
+		cat.PriceMax = &max
+	}
 	return cat, nil
 }
 
@@ -80,7 +90,29 @@ func checkPriceRange(minPrice, maxPrice *int64) error {
 }
 
 func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, error) {
-	return s.store.ProductBySlug(ctx, slug)
+	product, err := s.store.ProductBySlug(ctx, slug)
+	if err != nil {
+		return model.Product{}, err
+	}
+	if product.Code == "" {
+		return product, nil
+	}
+	items, err := s.store.ProductsByCode(ctx, product.Code, 0)
+	if err != nil {
+		return model.Product{}, err
+	}
+	out := make([]model.Product, 0, len(items))
+	for _, item := range items {
+		if !item.Active {
+			continue
+		}
+		item.Variants = nil
+		out = append(out, item)
+	}
+	if len(out) > 1 {
+		product.Variants = out
+	}
+	return product, nil
 }
 
 func normalizePage(page, pageSize int) (int, int) {

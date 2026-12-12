@@ -18,6 +18,8 @@ type Category struct {
 	Slug     string     `json:"slug"`
 	Position int        `json:"-"`
 	Children []Category `json:"children"`
+	PriceMin *int64     `json:"price_min,omitempty"`
+	PriceMax *int64     `json:"price_max,omitempty"`
 }
 
 type Product struct {
@@ -31,9 +33,11 @@ type Product struct {
 	Price12     *int64 `json:"price_12"`
 	Available   bool   `json:"available"`
 	Active      bool   `json:"active"`
-	Code        string `json:"code"`
-	Image       string `json:"image"`
-	MinQty      int    `json:"min_qty"`
+	Code        string    `json:"code"`
+	Variant     string    `json:"variant"`
+	Image       string    `json:"image"`
+	MinQty      int       `json:"min_qty"`
+	Variants    []Product `json:"variants,omitempty"`
 }
 
 type ProductPage struct {

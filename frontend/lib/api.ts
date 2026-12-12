@@ -4,6 +4,8 @@ export type Category = {
   name: string;
   slug: string;
   children: Category[];
+  price_min?: number;
+  price_max?: number;
 };
 
 export type Product = {
@@ -18,8 +20,10 @@ export type Product = {
   available: boolean;
   active: boolean;
   code: string;
+  variant: string;
   image: string;
   min_qty: number;
+  variants?: Product[];
 };
 
 export type ProductPage = {

@@ -76,6 +76,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     active: checked(formData, "active"),
     category_id: subcategoryID ?? rootID,
     code: String(formData.get("code") ?? ""),
+    variant: String(formData.get("variant") ?? ""),
   };
   const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
   const res = await adminSend(path, id > 0 ? "PATCH" : "POST", body);
@@ -96,6 +97,15 @@ function parentID(formData: FormData) {
   if (!raw) return null;
   const n = Number(raw);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export async function createCategory(formData: FormData) {
+  const res = await adminSend("/api/admin/categories", "POST", {
+    name: String(formData.get("name") ?? ""),
+    parent_id: null,
+  });
+  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
+  redirect("/admin/categorias");
 }
 
 export async function updateCategory(formData: FormData) {
