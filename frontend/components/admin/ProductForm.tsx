@@ -1,10 +1,19 @@
 "use client";
 
-import { useActionState, useMemo, useRef, useState } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { CountedField } from "@/components/admin/CountedField";
 import { OptionalPriceField } from "@/components/admin/OptionalPriceField";
 import { PriceField } from "@/components/admin/PriceField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
+import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
 import type { Category, Product } from "@/lib/api";
 
@@ -17,7 +26,9 @@ export function ProductForm({
   product?: Product;
   categories: Category[];
 }) {
-  const [state, formAction, pending] = useActionState(action, { error: "" });
+  const { push } = useToast();
+  const [state, dispatch, pending] = useActionState(action, { error: "" });
+  const [formKey, setFormKey] = useState(0);
   const initial = useMemo(() => placement(categories, product?.category_id ?? null), [categories, product?.category_id]);
   const [rootID, setRootID] = useState(initial.rootID);
   const [subID, setSubID] = useState(initial.subID);
@@ -26,18 +37,31 @@ export function ProductForm({
   const root = categories.find((category) => category.id === rootID);
   const subs = root?.children ?? [];
 
+  useEffect(() => {
+    if (state.error) push(state.error, "error");
+    if (state.notice) push(state.notice);
+    if (state.ok && !product) {
+      setFormKey((n) => n + 1);
+      setRootID("");
+      setSubID("");
+      setPreview("");
+    }
+  }, [state, push, product]);
+
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
+    // React 19 resets the form when action= is used; keep values on validation errors.
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    startTransition(() => {
+      dispatch(data);
+    });
+  }
+
   return (
     <UnsavedGuard>
-      <form action={formAction} className="max-w-xl space-y-4">
+      <form key={formKey} onSubmit={onSubmit} className="max-w-xl space-y-4">
         <input type="hidden" name="id" value={product?.id ?? ""} />
         <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
-        <CountedField
-          label="Nombre de la variación"
-          name="variant_label"
-          max={40}
-          defaultValue={product?.variant_label ?? ""}
-        />
-        <p className="-mt-2 text-sm text-stone-600">Opcional. Ej.: Color, Talla, Sabor. Se usa en la ficha del producto.</p>
         <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
         <CountedField
           label="Descripción"
@@ -140,6 +164,19 @@ export function ProductForm({
           </button>
         </div>
         {product ? <p className="text-sm text-stone-600">Dirección: /p/{product.slug}</p> : null}
+        {product ? (
+          <>
+            <CountedField
+              label="Etiqueta de las opciones"
+              name="variant_label"
+              max={40}
+              defaultValue={product.variant_label ?? ""}
+            />
+            <p className="-mt-2 text-sm text-stone-600">
+              Opcional. Ej.: Color, Talla, Sabor. Se usa en la ficha del producto.
+            </p>
+          </>
+        ) : null}
         {state.error ? (
           <p role="alert" className="text-sm text-red-800">
             {state.error}

@@ -790,6 +790,92 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/categories/{id}/image:
+    post:
+      tags: [Admin categorías]
+      operationId: adminUploadCategoryImage
+      summary: Subir foto de categoría raíz
+      description: JPEG, PNG o WebP, máximo 2 MB. Solo categorías raíz.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryID"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "200":
+          description: Ruta pública de la imagen
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    type: string
+        "400":
+          description: No es raíz o el archivo no sirve
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/categories/{id}/move:
+    post:
+      tags: [Admin categorías]
+      operationId: adminMoveCategory
+      summary: Subir o bajar categoría raíz
+      description: Intercambia `position` con la vecina. Solo raíces. `dir` es -1 (subir) o 1 (bajar).
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dir]
+              properties:
+                dir:
+                  type: integer
+                  enum: [-1, 1]
+      responses:
+        "204":
+          description: Orden actualizado (sin cuerpo)
+        "400":
+          description: No es raíz o el movimiento no vale
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
 components:
   securitySchemes:
     BearerAuth:
@@ -947,7 +1033,7 @@ components:
 
     Category:
       type: object
-      required: [id, name, slug, children]
+      required: [id, name, slug, image, children]
       properties:
         id:
           type: integer
@@ -961,6 +1047,9 @@ components:
           type: string
         slug:
           type: string
+        image:
+          type: string
+          description: `/imagenes/c{id}.ext` o vacía; solo tiene sentido en raíces
         children:
           type: array
           items:
@@ -1066,6 +1155,9 @@ components:
           type: integer
           minimum: 1
           description: Mínimo de compra por referencia (código)
+        has_variants:
+          type: boolean
+          description: Presente en listados; true si el producto tiene al menos una variación
         variants:
           type: array
           description: Solo en detalle público y GET admin por id

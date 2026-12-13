@@ -33,6 +33,8 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/categories", h.guard(http.HandlerFunc(h.createCategory)))
 	mux.Handle("PATCH /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.updateCategory)))
 	mux.Handle("DELETE /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.deleteCategory)))
+	mux.Handle("POST /api/admin/categories/{id}/image", h.guard(http.HandlerFunc(h.uploadCategoryImage)))
+	mux.Handle("POST /api/admin/categories/{id}/move", h.guard(http.HandlerFunc(h.moveCategory)))
 }
 
 func (h *Admin) guard(next http.Handler) http.Handler {
@@ -183,6 +185,42 @@ func (h *Admin) uploadImage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"image": path})
+}
+
+func (h *Admin) uploadCategoryImage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	file, ok := readImageFile(w, r)
+	if !ok {
+		return
+	}
+	defer file.Close()
+	path, err := h.svc.SaveCategoryImage(r.Context(), id, file)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"image": path})
+}
+
+func (h *Admin) moveCategory(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Dir int `json:"dir"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := h.svc.MoveCategory(r.Context(), id, body.Dir); err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Admin) createVariant(w http.ResponseWriter, r *http.Request) {

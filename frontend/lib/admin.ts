@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminSend, adminUpload } from "@/lib/admin-api";
 import { endSession, startSession } from "@/lib/admin-session";
@@ -89,7 +90,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     const img = await adminUpload(`/api/admin/products/${saved.id}/image`, upload);
     if (!img.ok) return { error: img.error };
   }
-  redirect("/admin/productos");
+  revalidatePath("/admin/productos");
+  if (id > 0) revalidatePath(`/admin/productos/${id}`);
+  return { error: "", notice: id > 0 ? "Cambios hechos" : "Producto creado", ok: true };
 }
 
 export async function createVariant(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -106,7 +109,8 @@ export async function createVariant(_prev: FormState, formData: FormData): Promi
   }
   const img = await adminUpload(`/api/admin/products/${encodeURIComponent(productID)}/variants`, body);
   if (!img.ok) return { error: img.error };
-  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
+  revalidatePath(`/admin/productos/${productID}`);
+  return { error: "", notice: "Variación agregada", ok: true };
 }
 
 export async function updateVariant(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -122,7 +126,8 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
     { name, available: formData.get("available") === "1" },
   );
   if (!res.ok) return { error: res.error };
-  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
+  revalidatePath(`/admin/productos/${productID}`);
+  return { error: "", notice: "Cambios hechos" };
 }
 
 export async function deleteVariant(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -136,7 +141,8 @@ export async function deleteVariant(_prev: FormState, formData: FormData): Promi
     "DELETE",
   );
   if (!res.ok) return { error: res.error };
-  redirect(`/admin/productos/${encodeURIComponent(productID)}`);
+  revalidatePath(`/admin/productos/${productID}`);
+  return { error: "", notice: "Variación eliminada" };
 }
 
 function parentID(formData: FormData) {
@@ -146,51 +152,87 @@ function parentID(formData: FormData) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-export async function createCategory(formData: FormData) {
+export async function createCategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const res = await adminSend("/api/admin/categories", "POST", {
     name: String(formData.get("name") ?? ""),
     parent_id: null,
   });
-  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/categorias");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/categorias");
+  revalidatePath("/");
+  return { error: "", notice: "Categoría creada", ok: true };
 }
 
-export async function updateCategory(formData: FormData) {
+export async function updateCategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
     name: String(formData.get("name") ?? ""),
     parent_id: null,
   });
-  if (!res.ok) redirect(`/admin/categorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/categorias");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/categorias");
+  revalidatePath("/");
+  return { error: "", notice: "Cambios hechos" };
 }
 
-export async function createSubcategory(formData: FormData) {
+export async function uploadCategoryImage(_prev: FormState, formData: FormData): Promise<FormState> {
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "No se encontró la categoría." };
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) {
+    return { error: "Elige una imagen." };
+  }
+  const body = new FormData();
+  body.set("image", file);
+  const res = await adminUpload(`/api/admin/categories/${encodeURIComponent(id)}/image`, body);
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/categorias");
+  revalidatePath("/");
+  return { error: "", notice: "Foto guardada" };
+}
+
+export async function moveCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  const id = String(formData.get("id") ?? "");
+  const dir = Number(formData.get("dir"));
+  if (!id || (dir !== -1 && dir !== 1)) {
+    return { error: "El movimiento no es válido." };
+  }
+  const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}/move`, "POST", { dir });
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/categorias");
+  revalidatePath("/");
+  return { error: "", notice: "Orden actualizado" };
+}
+
+export async function createSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const parent = parentID(formData);
-  if (!parent) redirect(`/admin/subcategorias?error=${encodeURIComponent("Elige una categoría.")}`);
+  if (!parent) return { error: "Elige una categoría." };
   const res = await adminSend("/api/admin/categories", "POST", {
     name: String(formData.get("name") ?? ""),
     parent_id: parent,
   });
-  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/subcategorias");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/subcategorias");
+  return { error: "", notice: "Subcategoría creada", ok: true };
 }
 
-export async function updateSubcategory(formData: FormData) {
+export async function updateSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
   const parent = parentID(formData);
-  if (!parent) redirect(`/admin/subcategorias?error=${encodeURIComponent("Elige una categoría.")}`);
+  if (!parent) return { error: "Elige una categoría." };
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "PATCH", {
     name: String(formData.get("name") ?? ""),
     parent_id: parent,
   });
-  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/subcategorias");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/subcategorias");
+  return { error: "", notice: "Cambios hechos" };
 }
 
-export async function deleteSubcategory(formData: FormData) {
+export async function deleteSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
-  if (!res.ok) redirect(`/admin/subcategorias?error=${encodeURIComponent(res.error)}`);
-  redirect("/admin/subcategorias");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/subcategorias");
+  return { error: "", notice: "Subcategoría eliminada" };
 }

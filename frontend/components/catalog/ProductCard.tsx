@@ -26,13 +26,22 @@ export function ProductCard({ product }: { product: Product }) {
         </h2>
         <p className="text-base tabular-nums">{formatCOP(product.price)} c/u</p>
         {product.price_6 != null ? (
-          <p className="text-sm tabular-nums">6 unidades {formatCOP(product.price_6)} c/u</p>
+          <p className="text-sm tabular-nums">6 u {formatCOP(product.price_6)} c/u</p>
         ) : null}
         {product.price_12 != null ? (
-          <p className="text-sm tabular-nums">12 unidades {formatCOP(product.price_12)} c/u</p>
+          <p className="text-sm tabular-nums">12 u {formatCOP(product.price_12)} c/u</p>
         ) : null}
         <div className="mt-auto pt-3">
-          <AddButton product={{ ...product, mix: true }} />
+          {product.has_variants ? (
+            <Link
+              href={`/p/${product.slug}`}
+              className="flex h-11 w-full items-center justify-center border border-ink bg-ink text-sm text-paper"
+            >
+              Elegir variación
+            </Link>
+          ) : (
+            <AddButton product={{ ...product, mix: true }} />
+          )}
         </div>
       </div>
     </article>

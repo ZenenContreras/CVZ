@@ -2,6 +2,7 @@
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-brand: var(--font-brand-face), ui-serif, Georgia, serif;
   --color-ink: #111111;
   --color-paper: #ffffff;
   --color-line: #e6e6e6;

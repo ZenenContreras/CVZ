@@ -44,7 +44,24 @@ async function HomeBody({
   }
 
   return (
-    <div id="categorias" className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-6xl">
+      <section id="categorias" className="border-t border-line px-4 py-12 sm:py-16">
+        <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:gap-x-5 md:grid-cols-4 lg:gap-x-6">
+          {categories.map((category) => (
+            <li key={category.id}>
+              <Link href={`/c/${category.slug}`} className="block">
+                {category.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
+                  <img src={category.image} alt="" className="aspect-square w-full object-cover" />
+                ) : (
+                  <span className="block aspect-square w-full bg-line" aria-hidden="true" />
+                )}
+                <span className="mt-3 block text-center text-base font-medium">{category.name}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </section>
       {categories.map((category) => (
         <Department key={category.id} category={category} />
       ))}
@@ -78,10 +95,13 @@ async function DepartmentProducts({ slug }: { slug: string }) {
 
 function HomeSkeleton() {
   return (
-    <div id="categorias" className="mx-auto max-w-6xl">
-      <section className="border-t border-line py-12 sm:py-16">
-        <div className="mb-8 h-10 w-48 bg-line mx-4" aria-hidden="true" />
-        <ProductGridSkeleton count={4} />
+    <div className="mx-auto max-w-6xl">
+      <section id="categorias" className="border-t border-line px-4 py-12 sm:py-16">
+        <ul className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-hidden="true">
+          {Array.from({ length: 4 }, (_, i) => (
+            <li key={i} className="aspect-square bg-line" />
+          ))}
+        </ul>
       </section>
     </div>
   );

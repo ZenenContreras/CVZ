@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createVariant, deleteVariant, updateVariant } from "@/lib/admin";
+import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
 import type { ProductVariant } from "@/lib/api";
 
@@ -12,11 +13,34 @@ export function VariantManager({
   productID: number;
   variants: ProductVariant[];
 }) {
+  const { push } = useToast();
   const [createState, createAction, creating] = useActionState(createVariant, { error: "" } as FormState);
   const [updateState, updateAction, updating] = useActionState(updateVariant, { error: "" } as FormState);
   const [deleteState, deleteAction, deleting] = useActionState(deleteVariant, { error: "" } as FormState);
   const [preview, setPreview] = useState("");
+  const [createKey, setCreateKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (createState.error) push(createState.error, "error");
+    if (createState.notice) {
+      push(createState.notice);
+      if (createState.ok) {
+        setCreateKey((n) => n + 1);
+        setPreview("");
+      }
+    }
+  }, [createState, push]);
+
+  useEffect(() => {
+    if (updateState.error) push(updateState.error, "error");
+    if (updateState.notice) push(updateState.notice);
+  }, [updateState, push]);
+
+  useEffect(() => {
+    if (deleteState.error) push(deleteState.error, "error");
+    if (deleteState.notice) push(deleteState.notice);
+  }, [deleteState, push]);
 
   return (
     <div className="mt-10 max-w-xl space-y-4 border-t border-stone-200 pt-8">
@@ -90,7 +114,7 @@ export function VariantManager({
           {deleteState.error}
         </p>
       ) : null}
-      <form action={createAction} className="space-y-4 rounded border border-stone-200 bg-white p-4">
+      <form key={createKey} action={createAction} className="space-y-4 rounded border border-stone-200 bg-white p-4">
         <input type="hidden" name="product_id" value={productID} />
         <label className="block">
           <span className="text-sm">Variación</span>

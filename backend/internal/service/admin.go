@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"strings"
 	"unicode/utf8"
 
@@ -18,6 +20,8 @@ type AdminStore interface {
 	DeleteCategory(ctx context.Context, id int64) error
 	InsertCategory(ctx context.Context, name, slug string, parentID *int64) (model.Category, error)
 	UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error
+	SetCategoryImage(ctx context.Context, id int64, path string) error
+	SwapRootCategoryPosition(ctx context.Context, id int64, dir int) error
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
@@ -79,6 +83,38 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, paren
 		}
 	}
 	return mapCategory(s.store.UpdateCategory(ctx, id, name, parentID))
+}
+
+func (s *Admin) SaveCategoryImage(ctx context.Context, id int64, r io.Reader) (string, error) {
+	if id < 1 {
+		return "", model.ErrNotFound
+	}
+	cat, err := s.store.CategoryByID(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if cat.ParentID != nil {
+		return "", &model.StatusError{Status: 400, Msg: "Solo las categorías raíz llevan foto."}
+	}
+	public, final, err := s.writeImageFile(fmt.Sprintf("c%d", id), r)
+	if err != nil {
+		return "", err
+	}
+	if err := s.store.SetCategoryImage(ctx, id, public); err != nil {
+		os.Remove(final)
+		return "", err
+	}
+	return public, nil
+}
+
+func (s *Admin) MoveCategory(ctx context.Context, id int64, dir int) error {
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	if dir != -1 && dir != 1 {
+		return &model.StatusError{Status: 400, Msg: "El movimiento no es válido."}
+	}
+	return mapCategory(s.store.SwapRootCategoryPosition(ctx, id, dir))
 }
 
 func (s *Admin) requireRootParent(ctx context.Context, id int64, parentID *int64) (*int64, error) {

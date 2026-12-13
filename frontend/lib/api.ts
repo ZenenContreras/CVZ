@@ -3,6 +3,7 @@ export type Category = {
   parent_id?: number;
   name: string;
   slug: string;
+  image: string;
   children: Category[];
   price_min?: number;
   price_max?: number;
@@ -30,6 +31,7 @@ export type Product = {
   variant_label: string;
   image: string;
   min_qty: number;
+  has_variants?: boolean;
   variants?: ProductVariant[];
 };
 

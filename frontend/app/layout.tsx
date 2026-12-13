@@ -1,14 +1,22 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { Geist } from "next/font/google";
+import { Geist, Libre_Baskerville } from "next/font/google";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
 import { ShopSearch } from "@/components/catalog/ShopSearch";
 import { Header } from "@/components/layout/Header";
+import { PersistentGoogleMap } from "@/components/PersistentGoogleMap";
+import { ToastProvider } from "@/components/Toast";
 import "./globals.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+});
+
+const brandSerif = Libre_Baskerville({
+  variable: "--font-brand-face",
+  subsets: ["latin"],
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
@@ -18,18 +26,21 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es" className={`${geistSans.variable} h-full antialiased`}>
+    <html lang="es" className={`${geistSans.variable} ${brandSerif.variable} h-full antialiased`}>
       <body className="min-h-full bg-paper font-sans text-ink">
         <CartProvider>
-          <Header />
-          <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
-            <ShopSearch />
-          </Suspense>
-          <Suspense fallback={<main>{children}</main>}>
-            <ShopFrame>
-              <main>{children as ReactNode}</main>
-            </ShopFrame>
-          </Suspense>
+          <ToastProvider>
+            <Header />
+            <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
+              <ShopSearch />
+            </Suspense>
+            <Suspense fallback={<main>{children}</main>}>
+              <ShopFrame>
+                <main>{children as ReactNode}</main>
+              </ShopFrame>
+            </Suspense>
+            <PersistentGoogleMap />
+          </ToastProvider>
         </CartProvider>
       </body>
     </html>

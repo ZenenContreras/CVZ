@@ -16,6 +16,7 @@ type Category struct {
 	ParentID *int64     `json:"parent_id,omitempty"`
 	Name     string     `json:"name"`
 	Slug     string     `json:"slug"`
+	Image    string     `json:"image"`
 	Position int        `json:"-"`
 	Children []Category `json:"children"`
 	PriceMin *int64     `json:"price_min,omitempty"`
@@ -44,6 +45,7 @@ type Product struct {
 	VariantLabel string           `json:"variant_label"`
 	Image        string           `json:"image"`
 	MinQty       int              `json:"min_qty"`
+	HasVariants  bool             `json:"has_variants,omitempty"`
 	Variants     []ProductVariant `json:"variants,omitempty"`
 }
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useCart } from "@/components/cart/CartProvider";
+import { useToast } from "@/components/Toast";
 
 export function AddButton({
   product,
@@ -23,6 +24,7 @@ export function AddButton({
   };
 }) {
   const { add } = useCart();
+  const { push } = useToast();
   const min = product.min_qty && product.min_qty > 0 ? product.min_qty : 1;
   // Several colors of the same product can mix toward the minimum.
   const floor = product.mix ? 1 : min;
@@ -54,7 +56,10 @@ export function AddButton({
         type="button"
         className="h-11 w-full border border-ink bg-ink text-sm text-paper disabled:border-line disabled:bg-paper disabled:text-ink sm:min-w-0 sm:flex-1"
         disabled={!product.available}
-        onClick={() => add(product, qty)}
+        onClick={() => {
+          add(product, qty);
+          push("Producto agregado");
+        }}
       >
         {product.available ? "Agregar" : "Agotado"}
       </button>

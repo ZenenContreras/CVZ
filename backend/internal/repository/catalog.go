@@ -27,14 +27,14 @@ type scanner interface {
 
 func scanCategory(row scanner) (model.Category, error) {
 	var c model.Category
-	err := row.Scan(&c.ID, &c.ParentID, &c.Name, &c.Slug, &c.Position)
+	err := row.Scan(&c.ID, &c.ParentID, &c.Name, &c.Slug, &c.Image, &c.Position)
 	c.Children = []model.Category{}
 	return c, err
 }
 
 func (r *Catalog) ListCategories(ctx context.Context) ([]model.Category, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, parent_id, name, slug, position
+		SELECT id, parent_id, name, slug, image, position
 		FROM categories
 		ORDER BY position, id
 	`)
@@ -56,7 +56,7 @@ func (r *Catalog) ListCategories(ctx context.Context) ([]model.Category, error) 
 
 func (r *Catalog) CategoryBySlug(ctx context.Context, slug string) (model.Category, error) {
 	row := r.pool.QueryRow(ctx, `
-		SELECT id, parent_id, name, slug, position
+		SELECT id, parent_id, name, slug, image, position
 		FROM categories
 		WHERE slug = $1
 	`, slug)
@@ -69,7 +69,7 @@ func (r *Catalog) CategoryBySlug(ctx context.Context, slug string) (model.Catego
 
 func (r *Catalog) CategoryByID(ctx context.Context, id int64) (model.Category, error) {
 	row := r.pool.QueryRow(ctx, `
-		SELECT id, parent_id, name, slug, position
+		SELECT id, parent_id, name, slug, image, position
 		FROM categories
 		WHERE id = $1
 	`, id)
@@ -82,7 +82,7 @@ func (r *Catalog) CategoryByID(ctx context.Context, id int64) (model.Category, e
 
 func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, parent_id, name, slug, position
+		SELECT id, parent_id, name, slug, image, position
 		FROM categories
 		WHERE parent_id = $1
 		ORDER BY position, id
@@ -139,7 +139,8 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 					ORDER BY v.id LIMIT 1
 				), '')
 			END,
-			p.min_qty
+			p.min_qty,
+			EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id)
 		FROM products p
 		WHERE `+match+`
 		ORDER BY ($2 <> '' AND lower(p.code) = lower($2)) DESC, p.id
@@ -152,7 +153,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 
 	out := []model.Product{}
 	for rows.Next() {
-		p, err := scanProduct(rows)
+		p, err := scanListedProduct(rows)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -179,6 +180,12 @@ func scanProduct(row scanner) (model.Product, error) {
 	return p, err
 }
 
+func scanListedProduct(row scanner) (model.Product, error) {
+	var p model.Product
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &p.HasVariants)
+	return p, err
+}
+
 func (r *Catalog) CountProductsInCategory(ctx context.Context, id int64) (int, error) {
 	var n int
 	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products WHERE category_id = $1`, id).Scan(&n)
@@ -200,8 +207,79 @@ func (r *Catalog) InsertCategory(ctx context.Context, name, slug string, parentI
 	return scanCategory(r.pool.QueryRow(ctx, `
 		INSERT INTO categories (name, slug, parent_id, position)
 		VALUES ($1, $2, $3, (SELECT COALESCE(MAX(position), 0) + 1 FROM categories))
-		RETURNING id, parent_id, name, slug, position
+		RETURNING id, parent_id, name, slug, image, position
 	`, name, slug, parentID))
+}
+
+func (r *Catalog) SetCategoryImage(ctx context.Context, id int64, path string) error {
+	tag, err := r.pool.Exec(ctx, `UPDATE categories SET image = $2 WHERE id = $1`, id, path)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return model.ErrNotFound
+	}
+	return nil
+}
+
+func (r *Catalog) SwapRootCategoryPosition(ctx context.Context, id int64, dir int) error {
+	if dir != -1 && dir != 1 {
+		return &model.StatusError{Status: 400, Msg: "El movimiento no es válido."}
+	}
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var position int
+	var parentID *int64
+	err = tx.QueryRow(ctx, `
+		SELECT position, parent_id FROM categories WHERE id = $1 FOR UPDATE
+	`, id).Scan(&position, &parentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return model.ErrNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if parentID != nil {
+		return &model.StatusError{Status: 400, Msg: "Solo se puede reordenar categorías raíz."}
+	}
+
+	var neighborID int64
+	var neighborPos int
+	if dir < 0 {
+		err = tx.QueryRow(ctx, `
+			SELECT id, position FROM categories
+			WHERE parent_id IS NULL AND (position < $1 OR (position = $1 AND id < $2))
+			ORDER BY position DESC, id DESC
+			LIMIT 1
+			FOR UPDATE
+		`, position, id).Scan(&neighborID, &neighborPos)
+	} else {
+		err = tx.QueryRow(ctx, `
+			SELECT id, position FROM categories
+			WHERE parent_id IS NULL AND (position > $1 OR (position = $1 AND id > $2))
+			ORDER BY position ASC, id ASC
+			LIMIT 1
+			FOR UPDATE
+		`, position, id).Scan(&neighborID, &neighborPos)
+	}
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE categories SET position = $2 WHERE id = $1`, id, neighborPos); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE categories SET position = $2 WHERE id = $1`, neighborID, position); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error {

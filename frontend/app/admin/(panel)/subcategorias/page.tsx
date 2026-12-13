@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { ActionForm } from "@/components/admin/ActionForm";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { CountedField } from "@/components/admin/CountedField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
@@ -9,7 +10,7 @@ import { getCategories } from "@/lib/api";
 export default function SubcategoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; eliminar?: string }>;
+  searchParams: Promise<{ eliminar?: string }>;
 }) {
   return (
     <Suspense fallback={<AdminSkeleton />}>
@@ -21,10 +22,9 @@ export default function SubcategoriesPage({
 async function SubcategoryAdmin({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; eliminar?: string }>;
+  searchParams: Promise<{ eliminar?: string }>;
 }) {
   const query = await searchParams;
-  const error = typeof query.error === "string" ? query.error : "";
   const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
   const roots = await getCategories();
   const subs = roots.flatMap((root) =>
@@ -39,12 +39,7 @@ async function SubcategoryAdmin({
     <UnsavedGuard>
       <section>
         <h1 className="mb-6 text-2xl font-semibold">Subcategorías</h1>
-        {error ? (
-          <p role="alert" className="mb-4 text-sm text-red-800">
-            {error}
-          </p>
-        ) : null}
-        <form action={createSubcategory} className="mb-8 flex flex-wrap items-end gap-3">
+        <ActionForm action={createSubcategory} resetOnOk className="mb-8 flex flex-wrap items-end gap-3">
           <CountedField label="Nueva subcategoría" name="name" max={120} required />
           <label className="block">
             <span className="text-sm">Categoría</span>
@@ -62,14 +57,14 @@ async function SubcategoryAdmin({
           <button type="submit" className="h-10 rounded bg-stone-900 px-4 text-sm text-white">
             Crear
           </button>
-        </form>
+        </ActionForm>
         {subs.length === 0 ? (
           <p>No hay subcategorías.</p>
         ) : (
           <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
             {subs.map((category) => (
               <li key={category.id} className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
-                <form action={updateSubcategory} className="flex flex-wrap items-end gap-3">
+                <ActionForm action={updateSubcategory} className="flex flex-wrap items-end gap-3">
                   <input type="hidden" name="id" value={category.id} />
                   <div className="min-w-[12rem]">
                     <CountedField
@@ -98,9 +93,9 @@ async function SubcategoryAdmin({
                   <button type="submit" className="h-10 rounded bg-stone-900 px-4 text-sm text-white">
                     Guardar
                   </button>
-                </form>
+                </ActionForm>
                 {eliminar === String(category.id) ? (
-                  <form action={deleteSubcategory} className="flex items-center gap-3 pb-1 text-sm">
+                  <ActionForm action={deleteSubcategory} className="flex items-center gap-3 pb-1 text-sm">
                     <input type="hidden" name="id" value={category.id} />
                     <button type="submit" className="text-red-800 hover:underline">
                       Sí, eliminar
@@ -108,7 +103,7 @@ async function SubcategoryAdmin({
                     <Link href="/admin/subcategorias" className="hover:underline">
                       Cancelar
                     </Link>
-                  </form>
+                  </ActionForm>
                 ) : (
                   <Link
                     href={`/admin/subcategorias?eliminar=${category.id}`}

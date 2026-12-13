@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCart, type CartLine } from "@/components/cart/CartProvider";
 import { BackLink } from "@/components/catalog/BackButton";
+import { useToast } from "@/components/Toast";
 import {
   formatCOP,
   lineLabel,
@@ -20,6 +21,7 @@ import {
 
 export function Pedido() {
   const { lines, ready, setQty, remove } = useCart();
+  const { push } = useToast();
   const [shown, setShown] = useState(false);
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [address, setAddress] = useState("");
@@ -178,9 +180,12 @@ export function Pedido() {
       </fieldset>
 
       {mode === "pickup" ? (
-        <div className="mt-6 max-w-prose">
-          <p>{STORE.address}</p>
-          <p className="mt-2 text-sm">{STORE.hours}</p>
+        <div className="mt-6">
+          <div className="max-w-prose">
+            <p>{STORE.address}</p>
+            <p className="mt-2 text-sm">{STORE.hours}</p>
+          </div>
+          <div id="cart-map-slot" className="mx-auto mt-6 aspect-video w-full max-w-3xl" />
         </div>
       ) : (
         <div className="mt-6 space-y-4">
@@ -265,11 +270,11 @@ export function Pedido() {
         onClick={(event) => {
           if (!blocked) return;
           event.preventDefault();
-          if (incompleteRefs) {
-            setError("Completa el mínimo de cada referencia antes de pedir.");
-            return;
-          }
-          setError("Completa la dirección, el barrio y el teléfono.");
+          const message = incompleteRefs
+            ? "Completa el mínimo de cada referencia antes de pedir."
+            : "Completa la dirección, el barrio y el teléfono.";
+          setError(message);
+          push(message, "error");
         }}
       >
         Completar compra en WhatsApp

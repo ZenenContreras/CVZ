@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { CatalogSection } from "@/components/catalog/CatalogSection";
 import { PriceFilter } from "@/components/catalog/PriceFilter";
 import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
+import { ToastOnMount } from "@/components/Toast";
 import { getCategory, getProducts, intFrom, pageFrom, textFrom } from "@/lib/api";
 
 type CategoryParams = {
@@ -86,10 +87,14 @@ async function CategoryProducts({
   const minPrice = intFrom(query.min_price);
   const maxPrice = intFrom(query.max_price);
   if (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice) {
+    const message = "El precio mínimo no puede ser mayor que el máximo.";
     return (
-      <p className="px-4 text-sm text-sold" role="alert">
-        El precio mínimo no puede ser mayor que el máximo.
-      </p>
+      <>
+        <ToastOnMount message={message} />
+        <p className="px-4 text-sm text-sold" role="alert">
+          {message}
+        </p>
+      </>
     );
   }
   const products = await getProducts({
