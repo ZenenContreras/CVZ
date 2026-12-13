@@ -1,0 +1,1132 @@
+openapi: 3.0.3
+info:
+  title: CVZ API
+  description: |
+    Catálogo de Cacharrería y Variedades Zuluaga.
+
+    El navegador de la tienda no llama a este API: Next.js hace el fetch en el servidor.
+    No hay CORS. Los precios son enteros en pesos colombianos (COP), sin centavos.
+
+    Las rutas bajo `/api/admin` exigen `Authorization: Bearer` con el valor de `ADMIN_PASSWORD`.
+    Si la variable está vacía, todas las escrituras de admin responden 401.
+  version: "1.0.0"
+  contact:
+    name: Cacharrería y Variedades Zuluaga
+
+servers:
+  - url: http://localhost:8080
+    description: Local (docker compose o go run)
+
+tags:
+  - name: Salud
+    description: Disponibilidad del proceso y de Postgres
+  - name: Catálogo
+    description: Lectura pública de categorías y productos activos
+  - name: Imágenes
+    description: Archivos de producto y variación
+  - name: Admin productos
+    description: CRUD de productos e imágenes (Bearer)
+  - name: Admin variaciones
+    description: Variaciones de un producto (Bearer)
+  - name: Admin categorías
+    description: Crear, editar y borrar categorías (Bearer)
+
+security: []
+
+paths:
+  /health:
+    get:
+      tags: [Salud]
+      operationId: getHealth
+      summary: Salud del API
+      description: Hace `Ping` a Postgres. Si la base no responde, 503.
+      responses:
+        "200":
+          description: Proceso y base disponibles
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+              example:
+                status: ok
+        "503":
+          description: La base de datos no está disponible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La base de datos no está disponible.
+
+  /api/categories:
+    get:
+      tags: [Catálogo]
+      operationId: listCategories
+      summary: Árbol de categorías
+      description: Devuelve las categorías raíz con sus hijas anidadas en `children`.
+      responses:
+        "200":
+          description: Árbol
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+              example:
+                - id: 1
+                  name: Belleza
+                  slug: belleza
+                  children:
+                    - id: 2
+                      parent_id: 1
+                      name: Tintes
+                      slug: tintes
+                      children: []
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/categories/{slug}:
+    get:
+      tags: [Catálogo]
+      operationId: getCategory
+      summary: Una categoría por slug
+      description: |
+        Incluye hijas directas en `children` y, si hay productos activos en la rama,
+        `price_min` y `price_max` (COP) del surtido.
+      parameters:
+        - $ref: "#/components/parameters/CategorySlug"
+      responses:
+        "200":
+          description: Categoría
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+              example:
+                id: 1
+                name: Belleza
+                slug: belleza
+                children:
+                  - id: 2
+                    parent_id: 1
+                    name: Tintes
+                    slug: tintes
+                    children: []
+                price_min: 2500
+                price_max: 45000
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/products:
+    get:
+      tags: [Catálogo]
+      operationId: listProducts
+      summary: Listar productos activos
+      description: |
+        Solo productos con `active = true`. No incluye el arreglo `variants`
+        (usar el detalle por slug).
+
+        - `category`: slug; incluye productos de subcategorías (`WITH RECURSIVE`).
+        - `q`: hasta 80 caracteres; prioriza código exacto (sin importar mayúsculas),
+          luego código o nombre con `ILIKE`.
+        - `min_price` / `max_price`: enteros COP; si vienen mal formados, 400.
+        - `page`: default 1, tope 10000. `page_size`: default 24, tope 100.
+      parameters:
+        - name: category
+          in: query
+          required: false
+          description: Slug de categoría (incluye hijas)
+          schema:
+            type: string
+          example: belleza
+        - name: q
+          in: query
+          required: false
+          description: Búsqueda por código o nombre (máx. 80 caracteres)
+          schema:
+            type: string
+            maxLength: 80
+          example: T1
+        - name: min_price
+          in: query
+          required: false
+          description: Precio mínimo inclusivo (COP)
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          example: 1000
+        - name: max_price
+          in: query
+          required: false
+          description: Precio máximo inclusivo (COP)
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+          example: 50000
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Página de productos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        "400":
+          description: Precio o rango inválido, o búsqueda demasiado larga
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                precio:
+                  value:
+                    error: El precio no es válido.
+                rango:
+                  value:
+                    error: El precio mínimo no puede ser mayor que el máximo.
+                busqueda:
+                  value:
+                    error: La búsqueda es demasiado larga.
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /api/products/{slug}:
+    get:
+      tags: [Catálogo]
+      operationId: getProduct
+      summary: Un producto activo por slug
+      description: Incluye `variants` si las hay. Productos inactivos responden 404.
+      parameters:
+        - $ref: "#/components/parameters/ProductSlug"
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+              example:
+                id: 10
+                category_id: 2
+                name: Tinte permanente
+                slug: tinte-permanente
+                description: Caja de 60 ml
+                price: 8500
+                price_6: 7500
+                price_12: 7000
+                available: true
+                active: true
+                code: T1
+                variant_label: Color
+                image: /imagenes/10.jpg
+                min_qty: 6
+                variants:
+                  - id: 1
+                    name: Rojo
+                    image: /imagenes/v1.jpg
+                    available: true
+                  - id: 2
+                    name: Azul
+                    image: ""
+                    available: false
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+  /imagenes/{name}:
+    get:
+      tags: [Imágenes]
+      operationId: getImage
+      summary: Servir una imagen
+      description: |
+        Nombre permitido: `{id}.jpg|png|webp` (producto) o `v{id}.jpg|png|webp` (variación).
+        Cache `public, max-age=86400`. Content-Type según el archivo.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: '^v?[1-9][0-9]*\.(jpg|png|webp)$'
+          example: 10.jpg
+      responses:
+        "200":
+          description: Imagen
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/admin/products:
+    get:
+      tags: [Admin productos]
+      operationId: adminListProducts
+      summary: Listar productos (incluye inactivos)
+      description: |
+        No trae `variants` en cada ítem. Filtro `categoria`: `todas` (default), `sin`
+        (sin categoría) o el id numérico de una categoría.
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: categoria
+          in: query
+          required: false
+          description: "`todas` | `sin` | id de categoría"
+          schema:
+            type: string
+          examples:
+            todas:
+              value: todas
+            sin:
+              value: sin
+            id:
+              value: "2"
+        - name: q
+          in: query
+          required: false
+          description: Búsqueda por código o nombre (máx. 80)
+          schema:
+            type: string
+            maxLength: 80
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: Página
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        "400":
+          description: `categoria` o `q` inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
+    post:
+      tags: [Admin productos]
+      operationId: adminCreateProduct
+      summary: Crear producto
+      description: |
+        El `slug` lo arma el servidor a partir del nombre (hasta 20 intentos con sufijo).
+        `image` se ignora en el cuerpo; subir con `POST .../image`.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductWrite"
+            example:
+              category_id: 2
+              name: Tinte permanente
+              description: Caja de 60 ml
+              price: 8500
+              price_6: 7500
+              price_12: 7000
+              available: true
+              active: true
+              code: T1
+              variant_label: Color
+              min_qty: 6
+      responses:
+        "201":
+          description: Creado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Código o slug en conflicto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                codigo:
+                  value:
+                    error: Esa referencia ya está usada.
+                nombre:
+                  value:
+                    error: Ya hay demasiados elementos con ese nombre.
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/products/{id}:
+    get:
+      tags: [Admin productos]
+      operationId: adminGetProduct
+      summary: Producto por id
+      description: Incluye `variants` si las hay. No filtra por `active`.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      responses:
+        "200":
+          description: Producto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    patch:
+      tags: [Admin productos]
+      operationId: adminUpdateProduct
+      summary: Actualizar producto
+      description: No cambia el `slug`. El `id` del path manda sobre el del cuerpo.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductWrite"
+      responses:
+        "200":
+          description: Actualizado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Código duplicado u otra restricción
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Esa referencia ya está usada.
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/products/{id}/image:
+    post:
+      tags: [Admin productos]
+      operationId: adminUploadProductImage
+      summary: Subir imagen del producto
+      description: |
+        Multipart campo `image`. Solo JPEG, PNG o WebP. Máximo 2 MB.
+        Guarda como `/imagenes/{id}.{ext}` y actualiza el producto.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG o WebP ≤ 2 MB
+      responses:
+        "200":
+          description: Ruta pública
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    type: string
+                    example: /imagenes/10.jpg
+        "400":
+          description: Falta imagen o formato inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                falta:
+                  value:
+                    error: Falta la imagen.
+                formato:
+                  value:
+                    error: La imagen tiene que ser JPEG, PNG o WebP.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Más de 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La imagen pesa más de 2 MB.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/products/{id}/variants:
+    post:
+      tags: [Admin variaciones]
+      operationId: adminCreateVariant
+      summary: Crear variación
+      description: |
+        Multipart: `name` obligatorio; `image` opcional (JPEG/PNG/WebP ≤ 2 MB).
+        Si la imagen falla después de crear la fila, se borra la variación.
+        Nombre único por producto (sin importar mayúsculas), máx. 40 caracteres.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name:
+                  type: string
+                  maxLength: 40
+                  example: Rojo
+                image:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductVariant"
+        "400":
+          description: Nombre u opciones inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                nombre:
+                  value:
+                    error: La variación es obligatoria.
+                form:
+                  value:
+                    error: El formulario no llegó bien.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Nombre duplicado en el producto
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Esa variación ya está en el producto.
+        "413":
+          description: Imagen > 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La imagen pesa más de 2 MB.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/products/{id}/variants/{variantID}:
+    patch:
+      tags: [Admin variaciones]
+      operationId: adminUpdateVariant
+      summary: Actualizar variación
+      description: JSON con `name` y `available`. No cambia la imagen (se fija al crear).
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/VariantID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, available]
+              properties:
+                name:
+                  type: string
+                  maxLength: 40
+                  example: Rojo intenso
+                available:
+                  type: boolean
+                  example: true
+      responses:
+        "200":
+          description: Actualizada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductVariant"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Nombre duplicado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Esa variación ya está en el producto.
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags: [Admin variaciones]
+      operationId: adminDeleteVariant
+      summary: Borrar variación
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/VariantID"
+      responses:
+        "204":
+          description: Borrada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/categories:
+    post:
+      tags: [Admin categorías]
+      operationId: adminCreateCategory
+      summary: Crear categoría o subcategoría
+      description: |
+        Sin `parent_id` (o nulo) es raíz. Con `parent_id` debe ser una categoría raíz
+        (no se anidan más de un nivel). El `slug` lo arma el servidor del nombre.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryWrite"
+            examples:
+              raiz:
+                value:
+                  name: Belleza
+              hija:
+                value:
+                  name: Tintes
+                  parent_id: 1
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: Nombre o padre inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                nombre:
+                  value:
+                    error: El nombre es obligatorio y debe tener hasta 120 caracteres.
+                padre:
+                  value:
+                    error: La subcategoría solo puede quedar dentro de una categoría.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Demasiados con el mismo nombre
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/categories/{id}:
+    patch:
+      tags: [Admin categorías]
+      operationId: adminUpdateCategory
+      summary: Actualizar categoría
+      description: Cambia nombre y/o padre. El slug no se regenera.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CategoryWrite"
+      responses:
+        "204":
+          description: Actualizada (sin cuerpo)
+        "400":
+          description: Datos inválidos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                ciclo:
+                  value:
+                    error: Una categoría no puede quedar dentro de sí misma.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+    delete:
+      tags: [Admin categorías]
+      operationId: adminDeleteCategory
+      summary: Borrar categoría
+      description: Falla con 409 si tiene productos o subcategorías.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CategoryID"
+      responses:
+        "204":
+          description: Borrada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Todavía en uso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                productos:
+                  value:
+                    error: Esa categoría tiene productos. Quítala de esos productos antes de eliminarla.
+                hijas:
+                  value:
+                    error: Esa categoría tiene subcategorías. Elimínalas antes.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        El token es el valor literal de `ADMIN_PASSWORD` (no hay JWT).
+        Ejemplo: `Authorization: Bearer mi-clave`.
+
+  parameters:
+    CategorySlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+      example: belleza
+    ProductSlug:
+      name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+      example: tinte-permanente
+    ProductID:
+      name: id
+      in: path
+      required: true
+      description: Id numérico ≥ 1
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 10
+    VariantID:
+      name: variantID
+      in: path
+      required: true
+      description: Id de la variación ≥ 1
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
+    CategoryID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Página (default 1, tope 10000). Valores inválidos caen al default.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 10000
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      required: false
+      description: Tamaño de página (default 24, tope 100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 24
+
+  responses:
+    NotFound:
+      description: Recurso inexistente o id/slug inválido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: No encontrado.
+    Unauthorized:
+      description: Falta Bearer o no coincide con ADMIN_PASSWORD
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: No autorizado.
+    BadRequestBody:
+      description: JSON inválido o reglas de negocio
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          examples:
+            json:
+              value:
+                error: El cuerpo no es JSON válido.
+            falta:
+              value:
+                error: Falta el cuerpo.
+            tipo:
+              value:
+                error: Un campo tiene un tipo incorrecto.
+            minimo:
+              value:
+                error: El mínimo de compra debe ser 1 o más.
+            tramo:
+              value:
+                error: El precio desde 12 no puede ser mayor que el de 6.
+    BodyTooLarge:
+      description: Cuerpo JSON > 1 MB
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: El cuerpo es demasiado grande.
+    InternalError:
+      description: Error interno
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Error interno.
+    GatewayTimeout:
+      description: Timeout de Postgres
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: La base de datos no respondió.
+
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Mensaje en español para mostrar o registrar
+
+    Category:
+      type: object
+      required: [id, name, slug, children]
+      properties:
+        id:
+          type: integer
+          format: int64
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Ausente en raíces
+        name:
+          type: string
+        slug:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: "#/components/schemas/Category"
+        price_min:
+          type: integer
+          format: int64
+          description: Solo en GET por slug, si hay productos en la rama
+        price_max:
+          type: integer
+          format: int64
+
+    CategoryWrite:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        parent_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Id de categoría raíz; omitir o null para raíz
+
+    ProductVariant:
+      type: object
+      required: [id, name, image, available]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 40
+        image:
+          type: string
+          description: Ruta pública (`/imagenes/v{id}.ext`) o cadena vacía
+        available:
+          type: boolean
+
+    Product:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - price
+        - available
+        - active
+        - code
+        - variant_label
+        - image
+        - min_qty
+      properties:
+        id:
+          type: integer
+          format: int64
+        category_id:
+          type: integer
+          format: int64
+          nullable: true
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        price:
+          type: integer
+          format: int64
+          description: Precio unitario COP
+          minimum: 0
+        price_6:
+          type: integer
+          format: int64
+          nullable: true
+          description: Precio unitario desde 6 unidades (≤ price)
+        price_12:
+          type: integer
+          format: int64
+          nullable: true
+          description: Precio unitario desde 12 unidades (≤ price_6 si existe)
+        available:
+          type: boolean
+        active:
+          type: boolean
+          description: Si es false, no aparece en el catálogo público
+        code:
+          type: string
+          maxLength: 40
+          description: Referencia de almacén; única en minúsculas si no está vacía
+        variant_label:
+          type: string
+          maxLength: 40
+          description: Etiqueta del grupo de variaciones (p. ej. Color)
+        image:
+          type: string
+          description: `/imagenes/{id}.ext` o vacía; en listados puede venir de una variación
+        min_qty:
+          type: integer
+          minimum: 1
+          description: Mínimo de compra por referencia (código)
+        variants:
+          type: array
+          description: Solo en detalle público y GET admin por id
+          items:
+            $ref: "#/components/schemas/ProductVariant"
+
+    ProductWrite:
+      type: object
+      required: [name, price, available, active, min_qty]
+      properties:
+        category_id:
+          type: integer
+          format: int64
+          nullable: true
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 4000
+        price:
+          type: integer
+          format: int64
+          minimum: 0
+        price_6:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+        price_12:
+          type: integer
+          format: int64
+          nullable: true
+          minimum: 0
+        available:
+          type: boolean
+        active:
+          type: boolean
+        code:
+          type: string
+          maxLength: 40
+        variant_label:
+          type: string
+          maxLength: 40
+        min_qty:
+          type: integer
+          minimum: 1
+
+    ProductPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+        total:
+          type: integer
+          description: Total de filas que cumplen el filtro
+        page:
+          type: integer
+        page_size:
+          type: integer

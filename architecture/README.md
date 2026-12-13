@@ -52,12 +52,16 @@ El admin (`/admin`) edita categorías, productos y variaciones.
 
 ```
 cmd/api                         arma el pool, migra y registra rutas
+docs/openapi.yaml               contrato OpenAPI 3; UI en GET /docs/
+docs/docs.go                    embebe la spec; GET /openapi.yaml
 internal/handler                HTTP y JSON. No conoce SQL
 internal/service                árbol de categorías y tamaño de página
 internal/repository             pgx. Implementa la interfaz que declara service
 internal/model                  structs del catálogo
 migrations                      SQL embebido, aplicado al arrancar
 ```
+
+Al agregar o cambiar una ruta HTTP, actualiza `docs/openapi.yaml` y la lista del test en `docs/coverage_test.go`.
 
 ## Tablas
 

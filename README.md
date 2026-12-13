@@ -14,6 +14,7 @@ docker compose up --build
 
 - Tienda: http://localhost:3000
 - API: http://localhost:8080/health
+- Swagger: http://localhost:8080/docs
 
 La base queda en el volumen `pgdata`. Usuario, clave y base locales: `cvz`.
 
@@ -35,15 +36,9 @@ Al arrancar, el API aplica [backend/migrations](backend/migrations). La semilla 
 
 ## API
 
-| Ruta | Respuesta |
-| --- | --- |
-| `GET /health` | `{"status":"ok"}` |
-| `GET /api/categories` | árbol de categorías |
-| `GET /api/categories/{slug}` | categoría y sus hijas |
-| `GET /api/products?category=&q=&page=&page_size=` | productos activos. `q` busca código o nombre. `category` incluye subcategorías. Página 24, máximo 100 |
-| `GET /api/products/{slug}` | un producto |
+Contrato OpenAPI en [backend/docs/openapi.yaml](backend/docs/openapi.yaml). Con el API arriba: [http://localhost:8080/docs](http://localhost:8080/docs) (Swagger UI) y [http://localhost:8080/openapi.yaml](http://localhost:8080/openapi.yaml).
 
-Los precios son enteros en pesos colombianos. Un slug que no existe responde 404.
+Los precios son enteros en pesos colombianos. El admin usa `Authorization: Bearer` con `ADMIN_PASSWORD`.
 
 ## Estructura
 

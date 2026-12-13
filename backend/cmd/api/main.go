@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ZenenContreras/CVZ/backend/docs"
 	"github.com/ZenenContreras/CVZ/backend/internal/config"
 	"github.com/ZenenContreras/CVZ/backend/internal/handler"
 	"github.com/ZenenContreras/CVZ/backend/internal/migrate"
@@ -44,6 +45,7 @@ func main() {
 	handler.NewCatalog(service.NewCatalog(repo)).Register(mux)
 	handler.NewAdmin(service.NewAdmin(repo, cfg.ImagesDir), cfg.AdminPassword).Register(mux)
 	handler.NewImages(cfg.ImagesDir).Register(mux)
+	docs.Register(mux)
 	if cfg.AdminPassword == "" {
 		log.Print("ADMIN_PASSWORD is empty; admin writes are disabled")
 	}
