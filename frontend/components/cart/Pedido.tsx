@@ -47,7 +47,7 @@ export function Pedido() {
 
   if (lines.length === 0) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-16">
+      <div className="mx-auto max-w-6xl px-4 py-8">
         <BackLink />
         <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
         <p className="mt-4 text-sm">Todavía no hay productos.</p>
@@ -78,7 +78,7 @@ export function Pedido() {
   const href = blocked ? "#pedido" : whatsappURL(message);
 
   return (
-    <div id="pedido" className="mx-auto max-w-6xl px-4 pt-8 pb-18">
+    <div id="pedido" className="mx-auto max-w-6xl px-4 py-8">
       <BackLink />
       <h1 className="mt-6 text-2xl font-medium tracking-tight">Pedido</h1>
       <div className="mt-8 space-y-8 border-t border-line">
