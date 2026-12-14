@@ -33,13 +33,17 @@ export function ProductForm({
   const [rootID, setRootID] = useState(initial.rootID);
   const [subID, setSubID] = useState(initial.subID);
   const [preview, setPreview] = useState(product?.image ?? "");
+  const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const root = categories.find((category) => category.id === rootID);
   const subs = root?.children ?? [];
 
   useEffect(() => {
     if (state.error) push(state.error, "error");
-    if (state.notice) push(state.notice);
+    if (state.notice) {
+      push(state.notice);
+      formRef.current?.dispatchEvent(new Event("cvz-saved", { bubbles: true }));
+    }
     if (state.ok && !product) {
       setFormKey((n) => n + 1);
       setRootID("");
@@ -59,7 +63,7 @@ export function ProductForm({
 
   return (
     <UnsavedGuard>
-      <form key={formKey} onSubmit={onSubmit} className="max-w-xl space-y-4">
+      <form ref={formRef} key={formKey} onSubmit={onSubmit} className="max-w-xl space-y-4">
         <input type="hidden" name="id" value={product?.id ?? ""} />
         <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
         <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
