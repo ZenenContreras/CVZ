@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
+import { CategoryPhotoButton } from "@/components/admin/CategoryPhotoButton";
 import { CountedField } from "@/components/admin/CountedField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createCategory, moveCategory, updateCategory, uploadCategoryImage } from "@/lib/admin";
@@ -46,21 +47,9 @@ async function CategoryAdmin() {
                       Sin foto
                     </span>
                   )}
-                  <ActionForm action={uploadCategoryImage} className="flex items-end gap-2">
+                  <ActionForm action={uploadCategoryImage}>
                     <input type="hidden" name="id" value={category.id} />
-                    <label className="block">
-                      <span className="text-sm">Foto</span>
-                      <input
-                        name="image"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        required
-                        className="mt-1 block w-full max-w-[12rem] text-sm"
-                      />
-                    </label>
-                    <button type="submit" className="h-10 rounded border border-stone-300 px-3 text-sm">
-                      Subir foto
-                    </button>
+                    <CategoryPhotoButton />
                   </ActionForm>
                 </div>
                 <ActionForm action={updateCategory} className="flex min-w-[12rem] flex-1 flex-wrap items-end gap-3">

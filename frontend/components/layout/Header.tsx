@@ -16,8 +16,7 @@ export function Header() {
             priority
           />
           <span className="truncate font-brand text-base font-bold tracking-tight sm:text-lg">
-            <span className="sm:hidden">C.V.Z.</span>
-            <span className="hidden sm:inline">Cacharrería y Variedades Zuluaga</span>
+            C.V.Z.
           </span>
         </Link>
         <Link href="/admin" className="shrink-0 text-sm">

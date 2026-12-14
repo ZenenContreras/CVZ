@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
-import { Geist, Libre_Baskerville } from "next/font/google";
+import { Fraunces, Geist } from "next/font/google";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
 import { ShopSearch } from "@/components/catalog/ShopSearch";
 import { Header } from "@/components/layout/Header";
 import { PersistentGoogleMap } from "@/components/PersistentGoogleMap";
-import { ToastProvider } from "@/components/Toast";
+import { ToastDock, ToastProvider } from "@/components/Toast";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,10 +13,10 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
-const brandSerif = Libre_Baskerville({
+const brandSerif = Fraunces({
   variable: "--font-brand-face",
   subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: ["700"],
 });
 
 export const metadata: Metadata = {
@@ -39,7 +39,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 <main>{children as ReactNode}</main>
               </ShopFrame>
             </Suspense>
-            <PersistentGoogleMap />
+            <Suspense fallback={null}>
+              <ToastDock />
+            </Suspense>
+            <Suspense fallback={null}>
+              <PersistentGoogleMap />
+            </Suspense>
           </ToastProvider>
         </CartProvider>
       </body>

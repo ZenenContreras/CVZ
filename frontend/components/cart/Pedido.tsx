@@ -99,8 +99,7 @@ export function Pedido() {
             <section key={group.key} className="border-b border-line pb-6">
               {shared ? (
                 <div className="pt-5">
-                  {group.code ? <p className="font-medium">Referencia {group.code}</p> : null}
-                  <p className={group.code ? "mt-1 font-medium" : "font-medium"}>{sample.name}</p>
+                  <p className="font-medium">{lineLabel({ name: sample.name, code: group.code })}</p>
                   {group.qty < group.min ? (
                     <p className="mt-1 text-sm text-sold">
                       Llevas {group.qty} de {group.min}. Falta {group.min - group.qty} para el mínimo.

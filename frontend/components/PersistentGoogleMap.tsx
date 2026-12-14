@@ -21,6 +21,7 @@ export function PersistentGoogleMap() {
     }
 
     let slot: HTMLElement | null = null;
+    let pedido: HTMLElement | null = null;
     let ro: ResizeObserver | null = null;
 
     const measure = () => {
@@ -31,8 +32,8 @@ export function PersistentGoogleMap() {
       }
       const rect = slot.getBoundingClientRect();
       setBox({
-        top: rect.top,
-        left: rect.left,
+        top: rect.top + window.scrollY,
+        left: rect.left + window.scrollX,
         width: rect.width,
         height: rect.height,
       });
@@ -44,6 +45,8 @@ export function PersistentGoogleMap() {
       ro?.disconnect();
       ro = new ResizeObserver(measure);
       ro.observe(slot);
+      pedido = document.getElementById("pedido");
+      if (pedido) ro.observe(pedido);
     };
 
     watch();
@@ -52,12 +55,10 @@ export function PersistentGoogleMap() {
       if (next !== slot) watch();
     }, 250);
 
-    window.addEventListener("scroll", measure, true);
     window.addEventListener("resize", measure);
     return () => {
       window.clearInterval(tick);
       ro?.disconnect();
-      window.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
     };
   }, [onPedido]);
@@ -67,7 +68,7 @@ export function PersistentGoogleMap() {
   return (
     <div
       ref={frame}
-      className={`fixed z-20 overflow-hidden ${visible ? "" : "invisible pointer-events-none"}`}
+      className={`absolute z-20 overflow-hidden ${visible ? "" : "invisible pointer-events-none"}`}
       style={
         visible && box
           ? { top: box.top, left: box.left, width: box.width, height: box.height }
