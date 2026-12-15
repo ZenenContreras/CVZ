@@ -149,10 +149,13 @@ export function ProductForm({
               </option>
             ))}
           </select>
-          {root && subs.length === 0 && product?.category_id !== root.id ? (
+          {root && subs.length === 0 ? (
             <span className="mt-1 block text-sm text-stone-600">
               Crea una subcategoría en {root.name} antes de meter el producto.
             </span>
+          ) : null}
+          {root && subs.length > 0 && subID === "" ? (
+            <span className="mt-1 block text-sm text-stone-600">Asignale una subcategoría al producto.</span>
           ) : null}
         </label>
         <label className="block">
@@ -217,7 +220,7 @@ export function ProductForm({
         ) : null}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || subID === ""}
           className="rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60"
         >
           {pending ? "Guardando…" : "Guardar"}

@@ -49,17 +49,16 @@ func TestBlockCategoryDelete(t *testing.T) {
 func TestPlaceCategoryAndBrand(t *testing.T) {
 	id := int64(2)
 	parent := int64(1)
-	if _, err := placeCategory(nil, nil, false, 0, false, ""); err == nil {
+	if _, err := placeCategory(nil, nil, false, 0, ""); err == nil {
 		t.Fatal("sin categoría debería fallar")
 	}
-	if _, err := placeCategory(&id, nil, true, 0, false, "Barbería"); err == nil {
-		t.Fatal("meter en una raíz sin hijas debería fallar")
+	if _, err := placeCategory(&id, nil, true, 0, "Barbería"); err == nil {
+		t.Fatal("raíz sin hijas debería fallar")
 	}
-	got, err := placeCategory(&id, nil, true, 0, true, "Barbería")
-	if err != nil || got == nil || *got != id {
-		t.Fatalf("ya estaba: %v %v", got, err)
+	if _, err := placeCategory(&id, nil, true, 2, "Belleza"); err == nil {
+		t.Fatal("raíz con hijas sin subcategoría debería fallar")
 	}
-	got, err = placeCategory(&id, &parent, true, 0, false, "Capilar")
+	got, err := placeCategory(&id, &parent, true, 0, "Capilar")
 	if err != nil || got == nil || *got != id {
 		t.Fatalf("subcategoría: %v %v", got, err)
 	}

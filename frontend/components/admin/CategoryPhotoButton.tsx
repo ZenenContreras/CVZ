@@ -5,7 +5,8 @@ import { useRef } from "react";
 export function CategoryPhotoButton() {
   const file = useRef<HTMLInputElement>(null);
   return (
-    <>
+    <div>
+      <span className="text-sm">Imagen</span>
       <input
         ref={file}
         name="image"
@@ -19,11 +20,11 @@ export function CategoryPhotoButton() {
       />
       <button
         type="button"
-        className="h-10 rounded border border-stone-300 px-3 text-sm"
+        className="mt-1 block h-10 rounded border border-stone-300 px-3 text-sm"
         onClick={() => file.current?.click()}
       >
         Subir foto
       </button>
-    </>
+    </div>
   );
 }
