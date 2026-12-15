@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/ZenenContreras/CVZ/backend/docs"
+	"github.com/ZenenContreras/CVZ/backend/internal/cache"
 	"github.com/ZenenContreras/CVZ/backend/internal/config"
 	"github.com/ZenenContreras/CVZ/backend/internal/handler"
 	"github.com/ZenenContreras/CVZ/backend/internal/migrate"
@@ -39,11 +40,23 @@ func main() {
 	if err := os.MkdirAll(cfg.ImagesDir, 0o755); err != nil {
 		log.Fatalf("images: %v", err)
 	}
+	catalogCache, err := cache.Open(cfg.RedisURL)
+	if err != nil {
+		log.Fatalf("redis: %v", err)
+	}
+	pingCtx, cancel := context.WithTimeout(ctx, 80*time.Millisecond)
+	if err := catalogCache.Ping(pingCtx); err != nil {
+		log.Printf("redis: %v", err)
+	}
+	cancel()
+	catalogCache.Listen(ctx)
+
 	repo := repository.NewCatalog(pool)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.Health(pool))
-	handler.NewCatalog(service.NewCatalog(repo)).Register(mux)
-	handler.NewAdmin(service.NewAdmin(repo, cfg.ImagesDir), cfg.AdminPassword).Register(mux)
+	handler.NewCatalog(service.NewCatalog(repo, catalogCache)).Register(mux)
+	handler.NewAdmin(service.NewAdmin(repo, cfg.ImagesDir, catalogCache), cfg.AdminPassword).Register(mux)
+	handler.NewOrder(service.NewOrder(repo)).Register(mux)
 	handler.NewImages(cfg.ImagesDir).Register(mux)
 	docs.Register(mux)
 	if cfg.AdminPassword == "" {

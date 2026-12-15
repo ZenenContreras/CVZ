@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 )
 
 type Config struct {
@@ -10,6 +11,7 @@ type Config struct {
 	Port          string
 	AdminPassword string
 	ImagesDir     string
+	RedisURL      string
 }
 
 func Load() (Config, error) {
@@ -30,5 +32,6 @@ func Load() (Config, error) {
 		Port:          port,
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		ImagesDir:     dir,
+		RedisURL:      strings.TrimSpace(os.Getenv("REDIS_URL")),
 	}, nil
 }

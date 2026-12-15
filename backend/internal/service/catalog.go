@@ -2,9 +2,11 @@ package service
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 
+	"github.com/ZenenContreras/CVZ/backend/internal/cache"
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 )
 
@@ -21,28 +23,31 @@ type CatalogStore interface {
 
 type Catalog struct {
 	store CatalogStore
+	cache *cache.Cache
 }
 
-func NewCatalog(store CatalogStore) *Catalog {
-	return &Catalog{store: store}
+func NewCatalog(store CatalogStore, c *cache.Cache) *Catalog {
+	return &Catalog{store: store, cache: c}
 }
 
 func (s *Catalog) Categories(ctx context.Context) ([]model.Category, error) {
-	flat, err := s.store.ListCategories(ctx)
-	if err != nil {
-		return nil, err
-	}
-	tree := buildTree(flat)
-	brands, err := s.store.ActiveBrandsByRoot(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for i := range tree {
-		if list := brands[tree[i].ID]; len(list) > 0 {
-			tree[i].Brands = list
+	return cache.GetOrLoad(ctx, s.cache, cache.CategoriesKey, cache.CategoryOptions(), func(ctx context.Context) ([]model.Category, error) {
+		flat, err := s.store.ListCategories(ctx)
+		if err != nil {
+			return nil, err
 		}
-	}
-	return tree, nil
+		tree := buildTree(flat)
+		brands, err := s.store.ActiveBrandsByRoot(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for i := range tree {
+			if list := brands[tree[i].ID]; len(list) > 0 {
+				tree[i].Brands = list
+			}
+		}
+		return tree, nil
+	})
 }
 
 func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, error) {
@@ -50,12 +55,18 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 	if err != nil {
 		return model.Category{}, err
 	}
-	kids, err := s.store.ChildCategories(ctx, cat.ID)
+	kids, err := cache.GetOrLoad(ctx, s.cache, cache.SubcategoriesKey(cat.ID), cache.SubcategoryOptions(), func(ctx context.Context) ([]model.Category, error) {
+		rows, err := s.store.ChildCategories(ctx, cat.ID)
+		if err != nil {
+			return nil, err
+		}
+		if rows == nil {
+			rows = []model.Category{}
+		}
+		return rows, nil
+	})
 	if err != nil {
 		return model.Category{}, err
-	}
-	if kids == nil {
-		kids = []model.Category{}
 	}
 	cat.Children = kids
 	min, max, err := s.store.PriceBounds(ctx, slug)
@@ -78,6 +89,35 @@ func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery, brandSlu
 		return model.ProductPage{}, err
 	}
 	page, pageSize = normalizePage(page, pageSize)
+	load := func(ctx context.Context) (model.ProductPage, error) {
+		return s.loadProducts(ctx, categorySlug, query, brandSlug, minPrice, maxPrice, page, pageSize)
+	}
+	if !bareListing(query, brandSlug, minPrice, maxPrice) || s.cache == nil {
+		return load(ctx)
+	}
+	var catID int64
+	if categorySlug != "" {
+		cat, err := s.store.CategoryBySlug(ctx, categorySlug)
+		if err != nil {
+			if errors.Is(err, model.ErrNotFound) {
+				return load(ctx)
+			}
+			return model.ProductPage{}, err
+		}
+		catID = cat.ID
+	}
+	ver, ok := s.cache.ListVer(ctx, catID)
+	if !ok {
+		return load(ctx)
+	}
+	return cache.GetOrLoad(ctx, s.cache, cache.ProductsKey(catID, ver, page, pageSize), cache.ListOptions(), load)
+}
+
+func bareListing(query, brandSlug string, minPrice, maxPrice *int64) bool {
+	return query == "" && strings.TrimSpace(brandSlug) == "" && minPrice == nil && maxPrice == nil
+}
+
+func (s *Catalog) loadProducts(ctx context.Context, categorySlug, query, brandSlug string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
 	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), strings.TrimSpace(brandSlug), minPrice, maxPrice, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
@@ -102,18 +142,20 @@ func checkPriceRange(minPrice, maxPrice *int64) error {
 }
 
 func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, error) {
-	product, err := s.store.ProductBySlug(ctx, slug)
-	if err != nil {
-		return model.Product{}, err
-	}
-	variants, err := s.store.VariantsByProductID(ctx, product.ID)
-	if err != nil {
-		return model.Product{}, err
-	}
-	if len(variants) > 0 {
-		product.Variants = variants
-	}
-	return product, nil
+	return cache.GetOrLoad(ctx, s.cache, cache.ProductSlugKey(slug), cache.ProductOptions(), func(ctx context.Context) (model.Product, error) {
+		product, err := s.store.ProductBySlug(ctx, slug)
+		if err != nil {
+			return model.Product{}, err
+		}
+		variants, err := s.store.VariantsByProductID(ctx, product.ID)
+		if err != nil {
+			return model.Product{}, err
+		}
+		if len(variants) > 0 {
+			product.Variants = variants
+		}
+		return product, nil
+	})
 }
 
 func normalizePage(page, pageSize int) (int, int) {

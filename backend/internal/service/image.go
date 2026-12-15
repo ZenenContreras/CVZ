@@ -39,6 +39,7 @@ func (s *Admin) SaveImage(ctx context.Context, id int64, r io.Reader) (string, e
 		os.Remove(final)
 		return "", err
 	}
+	s.bumpProduct(ctx, id)
 	return public, nil
 }
 
@@ -57,6 +58,7 @@ func (s *Admin) SaveVariantImage(ctx context.Context, productID, variantID int64
 		os.Remove(final)
 		return "", err
 	}
+	s.bumpProduct(ctx, productID)
 	return public, nil
 }
 
@@ -68,6 +70,7 @@ func (s *Admin) ClearProductImage(ctx context.Context, id int64) error {
 		return err
 	}
 	s.removeImageStem(fmt.Sprintf("%d", id))
+	s.bumpProduct(ctx, id)
 	return nil
 }
 
@@ -82,6 +85,7 @@ func (s *Admin) ClearVariantImage(ctx context.Context, productID, variantID int6
 		return err
 	}
 	s.removeImageStem(fmt.Sprintf("v%d", variantID))
+	s.bumpProduct(ctx, productID)
 	return nil
 }
 

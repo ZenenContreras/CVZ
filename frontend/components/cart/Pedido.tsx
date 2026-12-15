@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart, type CartLine } from "@/components/cart/CartProvider";
 import { BackLink } from "@/components/catalog/BackButton";
@@ -10,13 +10,12 @@ import {
   lineLabel,
   nextTierHint,
   variantPath,
-  orderMessage,
   orderTotal,
+  pricingQty,
   referenceComplete,
   referenceGroups,
   STORE,
   unitPrice,
-  whatsappURL,
 } from "@/lib/order";
 
 export function Pedido() {
@@ -29,6 +28,8 @@ export function Pedido() {
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const sendingRef = useRef(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShown(true);
@@ -62,22 +63,56 @@ export function Pedido() {
   const deliveryIncomplete =
     mode === "delivery" &&
     (address.trim() === "" || neighborhood.trim() === "" || phone.trim() === "");
-  const blocked = deliveryIncomplete || incompleteRefs;
-  const message = orderMessage({
-    lines,
-    fulfillment: mode,
-    delivery:
-      mode === "delivery"
-        ? {
-            city: "Valledupar",
-            address,
-            neighborhood,
-            phone,
-            notes,
-          }
-        : undefined,
-  });
-  const href = blocked ? "#pedido" : whatsappURL(message);
+  async function sendOrder() {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    setSending(true);
+    setError("");
+    try {
+      const res = await fetch("/api/whatsapp-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fulfillment: mode,
+          lines: lines.map((line) => ({
+            product_id: line.id,
+            quantity: line.qty,
+            variant: line.variant ?? "",
+            shown_price: unitPrice(line, pricingQty(line, lines)),
+          })),
+          delivery:
+            mode === "delivery"
+              ? { city: "Valledupar", address, neighborhood, phone, notes }
+              : undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        url?: string;
+        error?: string;
+        discrepancies?: { product_id: number; reason: string; variant?: string }[];
+      };
+      if (res.status === 409) {
+        const message = explain(data.discrepancies ?? [], lines) || data.error || "El pedido cambió.";
+        setError(message);
+        push(message, "error");
+        return;
+      }
+      if (!res.ok || !data.url) {
+        const message = data.error || "No se pudo armar el pedido.";
+        setError(message);
+        push(message, "error");
+        return;
+      }
+      window.open(data.url, "_blank", "noopener,noreferrer");
+    } catch {
+      const message = "No se pudo armar el pedido.";
+      setError(message);
+      push(message, "error");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+    }
+  }
 
   return (
     <div id="pedido" className="mx-auto max-w-6xl px-4 py-8">
@@ -262,24 +297,45 @@ export function Pedido() {
       {error && <p className="mt-3 text-sm text-sold">{error}</p>}
 
       <a
-        href={href}
-        target={blocked ? undefined : "_blank"}
-        rel="noopener noreferrer"
+        href="#pedido"
+        aria-busy={sending}
         className="mt-8 flex h-12 items-center justify-center bg-ink text-sm text-paper"
         onClick={(event) => {
-          if (!blocked) return;
           event.preventDefault();
-          const message = incompleteRefs
-            ? "Completa el mínimo de cada referencia antes de pedir."
-            : "Completa la dirección, el barrio y el teléfono.";
-          setError(message);
-          push(message, "error");
+          if (sendingRef.current) return;
+          if (incompleteRefs || deliveryIncomplete) {
+            const message = incompleteRefs
+              ? "Completa el mínimo de cada referencia antes de pedir."
+              : "Completa la dirección, el barrio y el teléfono.";
+            setError(message);
+            push(message, "error");
+            return;
+          }
+          void sendOrder();
         }}
       >
         Completar compra en WhatsApp
       </a>
     </div>
   );
+}
+
+function explain(
+  discrepancies: { product_id: number; reason: string; variant?: string }[],
+  lines: CartLine[],
+) {
+  return discrepancies
+    .map((item) => {
+      const line = lines.find(
+        (row) => row.id === item.product_id && (item.variant ?? "") === (row.variant ?? ""),
+      );
+      const name = line ? lineLabel(line) : "Un producto";
+      if (item.reason === "price") return `${name} cambió de precio.`;
+      if (item.reason === "min") return `${name} no cumple el mínimo.`;
+      if (item.reason === "variant") return `${name} ya no tiene esa variación.`;
+      return `${name} ya no está disponible.`;
+    })
+    .join(" ");
 }
 
 function LineRow({

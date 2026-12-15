@@ -1,18 +1,23 @@
 # Arquitectura
 
-Next pinta el catálogo. Go responde JSON. Postgres guarda categorías y productos. Las fotos viven en un volumen, no en la base.
+Next pinta el catálogo. Go responde JSON. Postgres guarda categorías y productos. Redis y un LRU en el proceso cachean las lecturas públicas. Las fotos viven en un volumen, no en la base.
 
 ```mermaid
 flowchart LR
   navegador[Navegador]
   next[Next]
   api[API Go]
+  l1[L1 LRU]
+  l2[(Redis)]
   pg[(Postgres pgdata)]
   fotos[Volumen imagenes]
   navegador --> next
   next -->|JSON con API_URL| api
   next -->|/imagenes proxy| api
-  api --> pg
+  api --> l1
+  l1 -->|miss| l2
+  l2 -->|miss| pg
+  api -->|pedido WhatsApp| pg
   api --> fotos
 ```
 
@@ -54,8 +59,9 @@ El admin (`/admin`) edita categorías, productos y variaciones.
 cmd/api                         arma el pool, migra y registra rutas
 docs/openapi.yaml               contrato OpenAPI 3; UI en GET /docs/
 docs/docs.go                    embebe la spec; GET /openapi.yaml
+internal/cache                  L1 LRU, Redis, singleflight e invalidación
 internal/handler                HTTP y JSON. No conoce SQL
-internal/service                árbol de categorías y tamaño de página
+internal/service                árbol de categorías, tamaño de página y pedido
 internal/repository             pgx. Implementa la interfaz que declara service
 internal/model                  structs del catálogo
 migrations                      SQL embebido, aplicado al arrancar
@@ -75,4 +81,58 @@ Al agregar o cambiar una ruta HTTP, actualiza `docs/openapi.yaml` y la lista del
 
 Índices: `categories(parent_id)`, `products(category_id)` donde `active`, `products(brand_id)`, `lower(code)` donde el código no está vacío, y `(product_id, lower(name))` en variantes.
 
-Página de 24, tope 100, con `OFFSET`. Con unos 3000 productos alcanza. Ese `OFFSET` se cambia por keyset si una categoría crece a decenas de miles. La búsqueda por nombre recorre las filas; un índice trigram entra cuando eso se ponga lento, no antes. No hay Redis.
+Página de 24, tope 100, con `OFFSET`. Con unos 3000 productos alcanza. Ese `OFFSET` se cambia por keyset si una categoría crece a decenas de miles. La búsqueda por nombre recorre las filas; un índice trigram entra cuando eso se ponga lento, no antes.
+
+## Caché
+
+Lectura pública: L1, después Redis, después una sola consulta si hay varias peticiones a la vez. El admin no se cachea. Búsqueda, marca y rango de precio tampoco: la grilla cacheada es la de inicio o la de una categoría, sin filtros. `GET /api/categories/{slug}` resuelve el slug en Postgres y cachea las hijas por id, así un cambio de slug no deja la lista vieja colgada. Los mínimos y máximos de precio de esa ficha salen siempre de Postgres.
+
+Claves con prefijo `v1:`:
+
+- `v1:categories:all` — L1 5 min, Redis 24 h.
+- `v1:subcategories:cat:{id}` — L1 3 min, Redis 8 h.
+- `v1:product:slug:{slug}` — L1 90 s, Redis 90 min. Un hueco queda 45 s en Redis y no entra al LRU.
+- `v1:products:cat:{id}:v:{ver}:p:{page}:n:{pageSize}` — L1 45 s, Redis 15 min. El id `0` es el inicio.
+- `v1:listver:cat:{id}` — solo Redis. Si no existe, queda en `1`.
+
+El LRU cabe 1500 entradas. Redis tiene 80 ms de lectura y escritura, sin reintentos. Si no responde, la lectura sigue a Postgres. El `SET` de un valor real lleva un jitter de ±10 %.
+
+```mermaid
+sequenceDiagram
+  participant API
+  participant L1
+  participant Redis
+  participant DB as Postgres
+  API->>L1: get
+  alt hit
+    L1-->>API: copia
+  else miss
+    API->>Redis: get
+    alt hit
+      Redis-->>API: valor
+      API->>L1: set
+    else miss
+      API->>DB: una consulta compartida
+      DB-->>API: fila
+      API->>Redis: set
+      API->>L1: set
+    end
+  end
+```
+
+Tras el commit, un pipeline de Redis hace `DEL` e `INCR`. Después se borra el LRU y se publica `cache:invalidate` para las otras instancias. El mismo proceso puede recibir sus claves: borrarlas otra vez no cambia nada. Si el slug del producto cambió, se borran el viejo y el nuevo.
+
+```mermaid
+sequenceDiagram
+  participant Admin
+  participant DB as Postgres
+  participant Redis
+  participant L1
+  Admin->>DB: commit
+  Admin->>Redis: pipeline DEL e INCR
+  Admin->>L1: delete
+  Admin->>Redis: PUBLISH cache:invalidate
+```
+
+El carrito sigue en el navegador. `POST /api/whatsapp-order` no pasa por la caché: una consulta `id = ANY(...)` trae precio, tramos y disponibilidad. Next reenvía ese POST para no abrir CORS.
+

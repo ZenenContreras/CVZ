@@ -13,10 +13,14 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+
   api:
     build: ./backend
     environment:
       DATABASE_URL: postgres://cvz:cvz@db:5432/cvz?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
       PORT: "8080"
       ADMIN_PASSWORD: cvz
       IMAGES_DIR: /data/imagenes
@@ -25,6 +29,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     ports:
       - "8080:8080"
 

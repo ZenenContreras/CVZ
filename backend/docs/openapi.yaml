@@ -256,6 +256,68 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/whatsapp-order:
+    post:
+      tags: [Catálogo]
+      operationId: createWhatsAppOrder
+      summary: Armar el enlace de WhatsApp con precios de la base
+      description: |
+        No usa la caché. Ignora precios y totales del cliente. `shown_price`, si viene,
+        se compara con el precio del tramo (base, desde 6 o desde 12) según la cantidad
+        agrupada por código. Líneas repetidas del mismo producto y variación se suman antes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppOrder"
+            example:
+              fulfillment: pickup
+              lines:
+                - product_id: 10
+                  quantity: 4
+                  variant: Rojo
+                  shown_price: 7500
+                - product_id: 10
+                  quantity: 2
+                  variant: Azul
+                  shown_price: 7500
+      responses:
+        "200":
+          description: Enlace listo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLink"
+              example:
+                url: https://wa.me/573107800741?text=Pedido%20CVZ
+        "400":
+          description: Cuerpo inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La cantidad tiene que ser mayor que cero.
+        "409":
+          description: El catálogo ya no coincide con lo que vio el cliente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppDiscrepancy"
+              example:
+                error: El pedido cambió. Revisa los productos antes de abrir WhatsApp.
+                discrepancies:
+                  - product_id: 10
+                    variant: Rojo
+                    reason: price
+                    shown_price: 8500
+                    price: 7500
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /imagenes/{name}:
     get:
       tags: [Imágenes]
@@ -1430,3 +1492,80 @@ components:
           type: integer
         page_size:
           type: integer
+
+    WhatsAppOrder:
+      type: object
+      required: [lines, fulfillment]
+      properties:
+        lines:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [product_id, quantity]
+            properties:
+              product_id:
+                type: integer
+                format: int64
+                minimum: 1
+              quantity:
+                type: integer
+                minimum: 1
+              variant:
+                type: string
+              shown_price:
+                type: integer
+                format: int64
+                description: Precio unitario que vio el cliente, ya con el tramo. No se usa para cobrar.
+        fulfillment:
+          type: string
+          enum: [pickup, delivery]
+        delivery:
+          type: object
+          properties:
+            city:
+              type: string
+            address:
+              type: string
+            neighborhood:
+              type: string
+            phone:
+              type: string
+            notes:
+              type: string
+              maxLength: 200
+
+    WhatsAppLink:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+
+    WhatsAppDiscrepancy:
+      type: object
+      required: [error, discrepancies]
+      properties:
+        error:
+          type: string
+        discrepancies:
+          type: array
+          items:
+            type: object
+            required: [product_id, reason]
+            properties:
+              product_id:
+                type: integer
+                format: int64
+              variant:
+                type: string
+              reason:
+                type: string
+                enum: [missing, unavailable, variant, min, price]
+              shown_price:
+                type: integer
+                format: int64
+              price:
+                type: integer
+                format: int64

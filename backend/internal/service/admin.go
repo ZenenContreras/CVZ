@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"strings"
 	"unicode/utf8"
 
+	"github.com/ZenenContreras/CVZ/backend/internal/cache"
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -45,10 +47,11 @@ type AdminStore interface {
 type Admin struct {
 	store  AdminStore
 	images string
+	cache  *cache.Cache
 }
 
-func NewAdmin(store AdminStore, images string) *Admin {
-	return &Admin{store: store, images: images}
+func NewAdmin(store AdminStore, images string, c *cache.Cache) *Admin {
+	return &Admin{store: store, images: images, cache: c}
 }
 
 func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64) (model.Category, error) {
@@ -70,7 +73,11 @@ func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64
 		saved, insertErr = s.store.InsertCategory(ctx, name, slug, parentID)
 		return insertErr
 	})
-	return saved, mapCategory(err)
+	if err != nil {
+		return model.Category{}, mapCategory(err)
+	}
+	s.dropCategories(ctx, saved.ParentID)
+	return saved, nil
 }
 
 func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, parentID *int64) error {
@@ -81,6 +88,10 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, paren
 	if id < 1 {
 		return model.ErrNotFound
 	}
+	old, err := s.store.CategoryByID(ctx, id)
+	if err != nil {
+		return err
+	}
 	if parentID == nil || *parentID < 1 {
 		parentID = nil
 	} else {
@@ -89,7 +100,11 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, paren
 			return err
 		}
 	}
-	return mapCategory(s.store.UpdateCategory(ctx, id, name, parentID))
+	if err := s.store.UpdateCategory(ctx, id, name, parentID); err != nil {
+		return mapCategory(err)
+	}
+	s.dropCategories(ctx, old.ParentID, parentID)
+	return nil
 }
 
 func (s *Admin) SaveCategoryImage(ctx context.Context, id int64, r io.Reader) (string, error) {
@@ -111,6 +126,7 @@ func (s *Admin) SaveCategoryImage(ctx context.Context, id int64, r io.Reader) (s
 		os.Remove(final)
 		return "", err
 	}
+	s.dropCategories(ctx, cat.ParentID)
 	return public, nil
 }
 
@@ -121,7 +137,11 @@ func (s *Admin) MoveCategory(ctx context.Context, id int64, dir int) error {
 	if dir != -1 && dir != 1 {
 		return &model.StatusError{Status: 400, Msg: "El movimiento no es válido."}
 	}
-	return mapCategory(s.store.SwapRootCategoryPosition(ctx, id, dir))
+	if err := s.store.SwapRootCategoryPosition(ctx, id, dir); err != nil {
+		return mapCategory(err)
+	}
+	s.dropCategories(ctx)
+	return nil
 }
 
 func (s *Admin) requireRootParent(ctx context.Context, id int64, parentID *int64) (*int64, error) {
@@ -159,11 +179,19 @@ func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
 	if err := blockCategoryDelete(products, len(children)); err != nil {
 		return err
 	}
+	old, err := s.store.CategoryByID(ctx, id)
+	if err != nil {
+		return err
+	}
 	err = s.store.DeleteCategory(ctx, id)
 	if isForeignKey(err) {
 		return blockCategoryDelete(1, 0)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	s.dropCategories(ctx, old.ParentID)
+	return nil
 }
 
 func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Product, error) {
@@ -178,7 +206,11 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 		saved, insertErr = s.store.InsertProduct(ctx, in)
 		return insertErr
 	})
-	return saved, mapWrite(err)
+	if err != nil {
+		return model.Product{}, mapWrite(err)
+	}
+	s.afterProduct(ctx, model.Product{}, saved)
+	return saved, nil
 }
 
 func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Product, error) {
@@ -189,8 +221,16 @@ func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Prod
 	if in.ID < 1 {
 		return model.Product{}, model.ErrNotFound
 	}
+	old, err := s.store.ProductByID(ctx, in.ID)
+	if err != nil {
+		return model.Product{}, err
+	}
 	saved, err := s.store.UpdateProduct(ctx, in)
-	return saved, mapWrite(err)
+	if err != nil {
+		return model.Product{}, mapWrite(err)
+	}
+	s.afterProduct(ctx, old, saved)
+	return saved, nil
 }
 
 func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
@@ -229,7 +269,11 @@ func (s *Admin) CreateVariant(ctx context.Context, productID int64, name string)
 	if uniqueConstraint(err) == "product_variants_product_name_lower_idx" {
 		return model.ProductVariant{}, &model.StatusError{Status: 409, Msg: "Esa variación ya está en el producto."}
 	}
-	return saved, err
+	if err != nil {
+		return model.ProductVariant{}, err
+	}
+	s.bumpProduct(ctx, productID)
+	return saved, nil
 }
 
 func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, name string, available bool) (model.ProductVariant, error) {
@@ -247,21 +291,37 @@ func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, n
 	if uniqueConstraint(err) == "product_variants_product_name_lower_idx" {
 		return model.ProductVariant{}, &model.StatusError{Status: 409, Msg: "Esa variación ya está en el producto."}
 	}
-	return saved, err
+	if err != nil {
+		return model.ProductVariant{}, err
+	}
+	s.bumpProduct(ctx, productID)
+	return saved, nil
 }
 
 func (s *Admin) DeleteVariant(ctx context.Context, productID, variantID int64) error {
 	if productID < 1 || variantID < 1 {
 		return model.ErrNotFound
 	}
-	return s.store.DeleteVariant(ctx, productID, variantID)
+	if err := s.store.DeleteVariant(ctx, productID, variantID); err != nil {
+		return err
+	}
+	s.bumpProduct(ctx, productID)
+	return nil
 }
 
 func (s *Admin) DeleteProduct(ctx context.Context, id int64) error {
 	if id < 1 {
 		return model.ErrNotFound
 	}
-	return s.store.DeleteProduct(ctx, id)
+	old, err := s.store.ProductByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteProduct(ctx, id); err != nil {
+		return err
+	}
+	s.afterProduct(ctx, old, model.Product{})
+	return nil
 }
 
 func (s *Admin) Products(ctx context.Context, categoria, rawQuery string, page, pageSize int) (model.ProductPage, error) {
@@ -354,7 +414,11 @@ func (s *Admin) CreateBrand(ctx context.Context, name string) (model.Brand, erro
 		saved, insertErr = s.store.InsertBrand(ctx, name, slug)
 		return insertErr
 	})
-	return saved, err
+	if err != nil {
+		return model.Brand{}, err
+	}
+	s.dropCategories(ctx)
+	return saved, nil
 }
 
 func (s *Admin) UpdateBrand(ctx context.Context, id int64, name string) error {
@@ -365,7 +429,11 @@ func (s *Admin) UpdateBrand(ctx context.Context, id int64, name string) error {
 	if id < 1 {
 		return model.ErrNotFound
 	}
-	return s.store.UpdateBrand(ctx, id, name)
+	if err := s.store.UpdateBrand(ctx, id, name); err != nil {
+		return err
+	}
+	s.dropCategories(ctx)
+	return nil
 }
 
 func (s *Admin) DeleteBrand(ctx context.Context, id int64) error {
@@ -383,7 +451,11 @@ func (s *Admin) DeleteBrand(ctx context.Context, id int64) error {
 	if isForeignKey(err) {
 		return brandInUse()
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	s.dropCategories(ctx)
+	return nil
 }
 
 func brandInUse() error {
@@ -391,6 +463,109 @@ func brandInUse() error {
 		Status: 409,
 		Msg:    "Esa marca tiene productos. Quítala de esos productos antes de eliminarla.",
 	}
+}
+
+func (s *Admin) dropCategories(ctx context.Context, parents ...*int64) {
+	if s.cache == nil {
+		return
+	}
+	del := []string{cache.CategoriesKey}
+	seen := map[int64]struct{}{}
+	for _, parent := range parents {
+		if parent == nil || *parent < 1 {
+			continue
+		}
+		if _, ok := seen[*parent]; ok {
+			continue
+		}
+		seen[*parent] = struct{}{}
+		del = append(del, cache.SubcategoriesKey(*parent))
+	}
+	s.cache.Invalidate(ctx, del, nil)
+}
+
+func (s *Admin) afterProduct(ctx context.Context, old, saved model.Product) {
+	if s.cache == nil {
+		return
+	}
+	del := slugKeys(old.Slug, saved.Slug)
+	var incr []string
+	if saved.ID == 0 || listingChanged(old, saved) {
+		incr = s.listvers(ctx, old.CategoryID, saved.CategoryID)
+	}
+	s.cache.Invalidate(ctx, del, incr)
+}
+
+func (s *Admin) bumpProduct(ctx context.Context, id int64) {
+	if s.cache == nil {
+		return
+	}
+	product, err := s.store.ProductByID(ctx, id)
+	if err != nil {
+		log.Printf("cache product %d: %v", id, err)
+		return
+	}
+	s.cache.Invalidate(ctx, slugKeys(product.Slug, product.Slug), s.listvers(ctx, product.CategoryID))
+}
+
+func slugKeys(oldSlug, newSlug string) []string {
+	oldSlug = strings.TrimSpace(oldSlug)
+	newSlug = strings.TrimSpace(newSlug)
+	if oldSlug == "" && newSlug == "" {
+		return nil
+	}
+	if newSlug == "" || oldSlug == newSlug {
+		return []string{cache.ProductSlugKey(oldSlug)}
+	}
+	if oldSlug == "" {
+		return []string{cache.ProductSlugKey(newSlug)}
+	}
+	return []string{cache.ProductSlugKey(oldSlug), cache.ProductSlugKey(newSlug)}
+}
+
+func listingChanged(old, saved model.Product) bool {
+	if saved.Slug != "" && old.Slug != saved.Slug {
+		return true
+	}
+	if old.Name != saved.Name || old.Price != saved.Price || old.Available != saved.Available || old.Active != saved.Active || old.Code != saved.Code || old.MinQty != saved.MinQty || old.Image != saved.Image || old.VariantLabel != saved.VariantLabel {
+		return true
+	}
+	return !sameInt64(old.CategoryID, saved.CategoryID) || !sameInt64(old.BrandID, saved.BrandID) || !sameInt64(old.Price6, saved.Price6) || !sameInt64(old.Price12, saved.Price12)
+}
+
+func sameInt64(a, b *int64) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+func (s *Admin) listvers(ctx context.Context, ids ...*int64) []string {
+	seen := map[int64]struct{}{0: {}}
+	keys := []string{cache.ListVerKey(0)}
+	for _, id := range ids {
+		if id == nil {
+			continue
+		}
+		s.addVer(ctx, *id, seen, &keys)
+	}
+	return keys
+}
+
+func (s *Admin) addVer(ctx context.Context, id int64, seen map[int64]struct{}, keys *[]string) {
+	if id < 1 {
+		return
+	}
+	if _, ok := seen[id]; ok {
+		return
+	}
+	seen[id] = struct{}{}
+	*keys = append(*keys, cache.ListVerKey(id))
+	cat, err := s.store.CategoryByID(ctx, id)
+	if err != nil || cat.ParentID == nil {
+		return
+	}
+	s.addVer(ctx, *cat.ParentID, seen, keys)
 }
 
 func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Product, error) {

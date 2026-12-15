@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
@@ -12,6 +13,7 @@ import (
 
 var _ service.CatalogStore = (*Catalog)(nil)
 var _ service.AdminStore = (*Catalog)(nil)
+var _ service.OrderStore = (*Catalog)(nil)
 
 type Catalog struct {
 	pool *pgxpool.Pool
@@ -564,6 +566,45 @@ func (r *Catalog) SetProductImage(ctx context.Context, id int64, path string) er
 		return model.ErrNotFound
 	}
 	return nil
+}
+
+func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Product, error) {
+	if len(ids) == 0 {
+		return []model.Product{}, nil
+	}
+	rows, err := r.pool.Query(ctx, `
+		SELECT p.id, p.category_id, p.brand_id, p.name, p.slug, p.description, p.price, p.price_6, p.price_12,
+			p.available, p.active, p.code, p.variant_label, p.image, p.min_qty,
+			COALESCE((
+				SELECT json_agg(json_build_object(
+					'id', v.id, 'name', v.name, 'image', v.image, 'available', v.available
+				) ORDER BY v.id)
+				FROM product_variants v
+				WHERE v.product_id = p.id
+			), '[]'::json)::text
+		FROM products p
+		WHERE p.id = ANY($1) AND p.active
+	`, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []model.Product{}
+	for rows.Next() {
+		var p model.Product
+		var variants string
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.BrandID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &variants); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal([]byte(variants), &p.Variants); err != nil {
+			return nil, err
+		}
+		if len(p.Variants) == 0 {
+			p.Variants = nil
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
 }
 
 func (r *Catalog) SetVariantImage(ctx context.Context, variantID int64, path string) error {
