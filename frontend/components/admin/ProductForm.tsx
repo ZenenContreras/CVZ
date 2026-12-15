@@ -117,43 +117,45 @@ export function ProductForm({
           <div className="max-lg:order-[13]">
             <span className="text-sm">Foto</span>
             <p className="mt-1 text-sm text-stone-600">Opcional.</p>
-            {preview ? (
-              <div className="relative mt-2 inline-block">
-                {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-                <img src={preview} alt="" className="size-24 object-cover" />
-                <button
-                  type="button"
-                  className="absolute left-0 top-0 flex size-6 items-center justify-center bg-black/70 text-sm leading-none text-white"
-                  aria-label="Quitar foto"
-                  onClick={clearPhoto}
-                >
-                  ×
-                </button>
-              </div>
-            ) : null}
-            <input
-              ref={fileRef}
-              name="image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              className="sr-only"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                if (clearRef.current) {
-                  clearRef.current.value = "0";
-                  clearRef.current.dispatchEvent(new Event("input", { bubbles: true }));
-                }
-                setPreview(URL.createObjectURL(file));
-              }}
-            />
-            <button
-              type="button"
-              className="mt-2 rounded border border-stone-300 px-4 py-2 text-sm"
-              onClick={() => fileRef.current?.click()}
-            >
-              {preview ? "Cambiar imagen" : "Agregar imagen"}
-            </button>
+            <div className="mt-2 flex flex-col items-start gap-2">
+              {preview ? (
+                <div className="relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+                  <img src={preview} alt="" className="size-24 object-cover" />
+                  <button
+                    type="button"
+                    className="absolute left-0 top-0 flex size-6 items-center justify-center bg-black/70 text-sm leading-none text-white"
+                    aria-label="Quitar foto"
+                    onClick={clearPhoto}
+                  >
+                    ×
+                  </button>
+                </div>
+              ) : null}
+              <input
+                ref={fileRef}
+                name="image"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="sr-only"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (!file) return;
+                  if (clearRef.current) {
+                    clearRef.current.value = "0";
+                    clearRef.current.dispatchEvent(new Event("input", { bubbles: true }));
+                  }
+                  setPreview(URL.createObjectURL(file));
+                }}
+              />
+              <button
+                type="button"
+                className="rounded border border-stone-300 px-4 py-2 text-sm"
+                onClick={() => fileRef.current?.click()}
+              >
+                {preview ? "Cambiar imagen" : "Agregar imagen"}
+              </button>
+            </div>
           </div>
           {product ? (
             <p className="max-lg:order-[14] text-sm text-stone-600">Dirección: /p/{product.slug}</p>

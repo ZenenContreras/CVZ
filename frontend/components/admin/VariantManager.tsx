@@ -87,36 +87,36 @@ export function VariantManager({
         </label>
         <div className="space-y-2">
           <span className="text-sm">Foto</span>
-          {preview ? (
-            <div className="relative inline-block">
-              {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
-              <img src={preview} alt="" className="size-24 object-cover" />
-              <button
-                type="button"
-                className="absolute left-0 top-0 flex size-6 items-center justify-center bg-black/70 text-sm leading-none text-white"
-                aria-label="Quitar foto"
-                onClick={() => {
-                  setPreview("");
-                  if (fileRef.current) fileRef.current.value = "";
-                }}
-              >
-                ×
-              </button>
-            </div>
-          ) : null}
-          <input
-            ref={fileRef}
-            name="image"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              setPreview(URL.createObjectURL(file));
-            }}
-          />
-          <div>
+          <div className="flex flex-col items-start gap-2">
+            {preview ? (
+              <div className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element -- local preview */}
+                <img src={preview} alt="" className="size-24 object-cover" />
+                <button
+                  type="button"
+                  className="absolute left-0 top-0 flex size-6 items-center justify-center bg-black/70 text-sm leading-none text-white"
+                  aria-label="Quitar foto"
+                  onClick={() => {
+                    setPreview("");
+                    if (fileRef.current) fileRef.current.value = "";
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+            <input
+              ref={fileRef}
+              name="image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setPreview(URL.createObjectURL(file));
+              }}
+            />
             <button
               type="button"
               className="rounded border border-stone-300 px-4 py-2 text-sm"
