@@ -134,6 +134,7 @@ paths:
         (usar el detalle por slug).
 
         - `category`: slug; incluye productos de subcategorías (`WITH RECURSIVE`).
+        - `brand`: slug de marca. Vacío no filtra. Un slug que no existe deja la página vacía.
         - `q`: hasta 80 caracteres; prioriza código exacto (sin importar mayúsculas),
           luego código o nombre con `ILIKE`.
         - `min_price` / `max_price`: enteros COP; si vienen mal formados, 400.
@@ -146,6 +147,13 @@ paths:
           schema:
             type: string
           example: belleza
+        - name: brand
+          in: query
+          required: false
+          description: Slug de marca. Vacío no filtra; si no existe, la página queda vacía.
+          schema:
+            type: string
+          example: colgate
         - name: q
           in: query
           required: false
@@ -682,6 +690,129 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/brands:
+    get:
+      tags: [Admin marcas]
+      operationId: adminListBrands
+      summary: Listar marcas
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Marcas, por nombre
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brand"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Admin marcas]
+      operationId: adminCreateBrand
+      summary: Crear marca
+      description: El `slug` lo arma el servidor del nombre. La marca es opcional en el producto.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandWrite"
+            example:
+              name: Colgate
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        "400":
+          description: Nombre inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: El nombre es obligatorio y debe tener hasta 120 caracteres.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          description: Demasiados con el mismo nombre
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/brands/{id}:
+    patch:
+      tags: [Admin marcas]
+      operationId: adminUpdateBrand
+      summary: Renombrar marca
+      description: Cambia el nombre. El slug no se regenera.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BrandID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandWrite"
+      responses:
+        "204":
+          description: Actualizada (sin cuerpo)
+        "400":
+          description: Nombre inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      tags: [Admin marcas]
+      operationId: adminDeleteBrand
+      summary: Borrar marca
+      description: Falla con 409 si algún producto la usa.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/BrandID"
+      responses:
+        "204":
+          description: Borrada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Todavía en uso
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Esa marca tiene productos. Quítala de esos productos antes de eliminarla.
+        "500":
+          $ref: "#/components/responses/InternalError"
+
   /api/admin/categories:
     post:
       tags: [Admin categorías]
@@ -948,6 +1079,15 @@ components:
         format: int64
         minimum: 1
       example: 1
+    BrandID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+      example: 1
     Page:
       name: page
       in: query
@@ -1050,6 +1190,27 @@ components:
           type: string
           description: Mensaje en español para mostrar o registrar
 
+    Brand:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        slug:
+          type: string
+
+    BrandWrite:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+
     Category:
       type: object
       required: [id, name, slug, image, children]
@@ -1073,6 +1234,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Category"
+        brands:
+          type: array
+          description: Solo en raíces del listado. Marcas con productos activos en esa rama, por nombre.
+          items:
+            $ref: "#/components/schemas/Brand"
         price_min:
           type: integer
           format: int64
@@ -1133,6 +1299,12 @@ components:
           type: integer
           format: int64
           nullable: true
+          description: Id de la subcategoría. Nulo solo en productos guardados antes de exigirla.
+        brand_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Marca. Nulo si el producto no tiene.
         name:
           type: string
         slug:
@@ -1191,6 +1363,12 @@ components:
           type: integer
           format: int64
           nullable: true
+          description: Id de una subcategoría. Obligatorio al guardar.
+        brand_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Opcional. Null si el producto no tiene marca.
         name:
           type: string
           minLength: 1

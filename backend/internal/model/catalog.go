@@ -11,6 +11,12 @@ type StatusError struct {
 
 func (e *StatusError) Error() string { return e.Msg }
 
+type Brand struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Slug string `json:"slug"`
+}
+
 type Category struct {
 	ID       int64      `json:"id"`
 	ParentID *int64     `json:"parent_id,omitempty"`
@@ -19,6 +25,7 @@ type Category struct {
 	Image    string     `json:"image"`
 	Position int        `json:"-"`
 	Children []Category `json:"children"`
+	Brands   []Brand    `json:"brands,omitempty"`
 	PriceMin *int64     `json:"price_min,omitempty"`
 	PriceMax *int64     `json:"price_max,omitempty"`
 }
@@ -31,16 +38,17 @@ type ProductVariant struct {
 }
 
 type Product struct {
-	ID          int64            `json:"id"`
-	CategoryID  *int64           `json:"category_id"`
-	Name        string           `json:"name"`
-	Slug        string           `json:"slug"`
-	Description string           `json:"description"`
-	Price       int64            `json:"price"`
-	Price6      *int64           `json:"price_6"`
-	Price12     *int64           `json:"price_12"`
-	Available   bool             `json:"available"`
-	Active      bool             `json:"active"`
+	ID           int64            `json:"id"`
+	CategoryID   *int64           `json:"category_id"`
+	BrandID      *int64           `json:"brand_id"`
+	Name         string           `json:"name"`
+	Slug         string           `json:"slug"`
+	Description  string           `json:"description"`
+	Price        int64            `json:"price"`
+	Price6       *int64           `json:"price_6"`
+	Price12      *int64           `json:"price_12"`
+	Available    bool             `json:"available"`
+	Active       bool             `json:"active"`
 	Code         string           `json:"code"`
 	VariantLabel string           `json:"variant_label"`
 	Image        string           `json:"image"`

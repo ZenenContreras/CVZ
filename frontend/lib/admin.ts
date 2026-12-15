@@ -66,6 +66,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   const subcategoryID = categoryID(formData, "subcategory_id");
   const rootID = categoryID(formData, "category_id");
+  if (!rootID || !subcategoryID) {
+    return { error: "Elige una categoría y una subcategoría." };
+  }
   const body = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
@@ -75,7 +78,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     min_qty: minQty,
     available: checked(formData, "available"),
     active: checked(formData, "active"),
-    category_id: subcategoryID ?? rootID,
+    category_id: subcategoryID,
+    brand_id: categoryID(formData, "brand_id"),
     code: String(formData.get("code") ?? ""),
     variant_label: String(formData.get("variant_label") ?? ""),
   };
@@ -92,6 +96,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   revalidatePath("/admin/productos");
   if (id > 0) revalidatePath(`/admin/productos/${id}`);
+  revalidatePath("/");
   return { error: "", notice: id > 0 ? "Cambios hechos" : "Producto creado", ok: true };
 }
 
@@ -247,6 +252,36 @@ export async function deleteCategory(_prev: FormState, formData: FormData): Prom
   revalidatePath("/admin/productos");
   revalidatePath("/", "layout");
   return { error: "", notice: "Categoría eliminada" };
+}
+
+export async function createBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+  const res = await adminSend("/api/admin/brands", "POST", {
+    name: String(formData.get("name") ?? ""),
+  });
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/marcas");
+  revalidatePath("/");
+  return { error: "", notice: "Marca creada", ok: true };
+}
+
+export async function updateBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+  const id = String(formData.get("id") ?? "");
+  const res = await adminSend(`/api/admin/brands/${encodeURIComponent(id)}`, "PATCH", {
+    name: String(formData.get("name") ?? ""),
+  });
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/marcas");
+  revalidatePath("/");
+  return { error: "", notice: "Cambios hechos" };
+}
+
+export async function deleteBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+  const id = String(formData.get("id") ?? "");
+  const res = await adminSend(`/api/admin/brands/${encodeURIComponent(id)}`, "DELETE");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/marcas");
+  revalidatePath("/");
+  return { error: "", notice: "Marca eliminada" };
 }
 
 export async function deleteSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {

@@ -1,4 +1,4 @@
-import { apiURL, type Product, type ProductPage } from "@/lib/api";
+import { apiURL, type Brand, type Product, type ProductPage } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin-session";
 
 export async function adminSend(path: string, method: string, body?: unknown) {
@@ -56,6 +56,12 @@ export async function getAdminProducts(opts: { categoria?: string; page?: number
   const res = await adminSend(`/api/admin/products${qs ? `?${qs}` : ""}`, "GET");
   if (!res.ok) throw new Error(res.error);
   return res.data as ProductPage;
+}
+
+export async function getAdminBrands() {
+  const res = await adminSend("/api/admin/brands", "GET");
+  if (!res.ok) throw new Error(res.error);
+  return res.data as Brand[];
 }
 
 export async function getAdminProduct(id: string) {

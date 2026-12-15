@@ -10,7 +10,7 @@ Antes de escribir, corregir, revisar o elegir una dependencia, carga y sigue [.c
 
 - Frontend: Next.js, TypeScript, Tailwind, App Router. Textos de la tienda en español. `lang="es"`. El fetch al API va en el servidor, con `API_URL`. No uses `NEXT_PUBLIC_` para esa URL. `cacheComponents` está activo: el fetch va dentro de `<Suspense>`, si no el build no cierra el shell estático. Antes de tocar el frontend, lee `frontend/node_modules/next/dist/docs/` de esta versión.
 - Backend: Go, `net/http` ServeMux, `pgxpool`. Capas `handler` → `service` → `repository` → `model`. El SQL vive en el repositorio. Parámetros de pgx. No armes SQL concatenando entrada. El contrato del API es [backend/docs/openapi.yaml](backend/docs/openapi.yaml): si cambias una ruta, actualiza la spec (y el test de cobertura en `backend/docs`).
-- Postgres. Precios enteros en COP, sin centavos. Categorías con `parent_id`. Listar una categoría incluye los productos de sus subcategorías.
+- Postgres. Precios enteros en COP, sin centavos. Categorías con `parent_id`. Listar una categoría incluye los productos de sus subcategorías. Al guardar, el producto exige subcategoría; la marca es opcional.
 - Migraciones en `backend/migrations`, en orden, registradas en `schema_migrations`. La semilla no debe borrar ni reescribir filas existentes.
 - Para correr todo: `docker compose up --build`.
 - No agregues carrito, pagos, usuarios, admin, CORS ni una librería nueva por unas pocas líneas, salvo que lo pidan.

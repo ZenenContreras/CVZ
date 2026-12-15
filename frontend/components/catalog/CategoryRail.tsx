@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
-import type { Category } from "@/lib/api";
+import { usePathname, useSearchParams } from "next/navigation";
+import type { Brand, Category } from "@/lib/api";
 import { rememberCatalog } from "@/components/catalog/BackButton";
 
 export function CategoryRail({ categories }: { categories: Category[] }) {
   const path = usePathname() || "/";
+  const params = useSearchParams();
+  const marca = params.get("marca") ?? "";
   useEffect(() => {
     rememberCatalog(path);
   }, [path]);
@@ -27,11 +29,24 @@ export function CategoryRail({ categories }: { categories: Category[] }) {
           })),
         ]}
       />
+      {slug && branch.brands.length > 0 && (
+        <Rail
+          label="Marcas"
+          items={[
+            { href: withMarca(path, params, ""), name: "Todas", current: marca === "" },
+            ...branch.brands.map((brand) => ({
+              href: withMarca(path, params, brand.slug),
+              name: brand.name,
+              current: marca === brand.slug,
+            })),
+          ]}
+        />
+      )}
       {slug && branch.children.length > 0 && (
         <Rail
           label="Subcategorías"
           items={branch.children.map((category) => ({
-            href: `/c/${category.slug}`,
+            href: marca ? `/c/${category.slug}?marca=${encodeURIComponent(marca)}` : `/c/${category.slug}`,
             name: category.name,
             current: category.slug === (branch.mark || slug),
           }))}
@@ -39,6 +54,15 @@ export function CategoryRail({ categories }: { categories: Category[] }) {
       )}
     </div>
   );
+}
+
+function withMarca(path: string, current: URLSearchParams, marca: string) {
+  const next = new URLSearchParams(current);
+  next.delete("page");
+  if (marca) next.set("marca", marca);
+  else next.delete("marca");
+  const query = next.toString();
+  return query ? `${path}?${query}` : path;
 }
 
 function Rail({
@@ -70,13 +94,14 @@ function Rail({
 }
 
 function branchOf(categories: Category[], slug: string) {
-  if (!slug) return { rootSlug: undefined as string | undefined, children: [] as Category[], mark: "" };
+  const empty = { rootSlug: undefined as string | undefined, children: [] as Category[], brands: [] as Brand[], mark: "" };
+  if (!slug) return empty;
   for (const root of categories) {
-    if (root.slug === slug) return { rootSlug: root.slug, children: root.children, mark: "" };
+    if (root.slug === slug) return { rootSlug: root.slug, children: root.children, brands: root.brands ?? [], mark: "" };
     const mark = directChild(root.children, slug);
-    if (mark) return { rootSlug: root.slug, children: root.children, mark };
+    if (mark) return { rootSlug: root.slug, children: root.children, brands: root.brands ?? [], mark };
   }
-  return { rootSlug: undefined, children: [] as Category[], mark: "" };
+  return empty;
 }
 
 function directChild(nodes: Category[], slug: string): string {

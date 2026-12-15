@@ -36,6 +36,10 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("DELETE /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.deleteCategory)))
 	mux.Handle("POST /api/admin/categories/{id}/image", h.guard(http.HandlerFunc(h.uploadCategoryImage)))
 	mux.Handle("POST /api/admin/categories/{id}/move", h.guard(http.HandlerFunc(h.moveCategory)))
+	mux.Handle("GET /api/admin/brands", h.guard(http.HandlerFunc(h.listBrands)))
+	mux.Handle("POST /api/admin/brands", h.guard(http.HandlerFunc(h.createBrand)))
+	mux.Handle("PATCH /api/admin/brands/{id}", h.guard(http.HandlerFunc(h.updateBrand)))
+	mux.Handle("DELETE /api/admin/brands/{id}", h.guard(http.HandlerFunc(h.deleteBrand)))
 }
 
 func (h *Admin) guard(next http.Handler) http.Handler {
@@ -121,6 +125,60 @@ func (h *Admin) updateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, product)
+}
+
+func (h *Admin) listBrands(w http.ResponseWriter, r *http.Request) {
+	brands, err := h.svc.Brands(r.Context())
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, brands)
+}
+
+func (h *Admin) createBrand(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	brand, err := h.svc.CreateBrand(r.Context(), body.Name)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, brand)
+}
+
+func (h *Admin) updateBrand(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	var body struct {
+		Name string `json:"name"`
+	}
+	if !decode(w, r, &body) {
+		return
+	}
+	if err := h.svc.UpdateBrand(r.Context(), id, body.Name); err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Admin) deleteBrand(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteBrand(r.Context(), id); err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Admin) createCategory(w http.ResponseWriter, r *http.Request) {

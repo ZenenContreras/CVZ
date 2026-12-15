@@ -12,6 +12,7 @@ type CategoryParams = {
     page?: string;
     q?: string;
     subcategoria?: string;
+    marca?: string;
     min_price?: string;
     max_price?: string;
   }>;
@@ -44,6 +45,7 @@ async function CategoryShell({ params, searchParams }: CategoryParams) {
   const maxPrice = intFrom(query.max_price);
   const sub = textFrom(query.subcategoria);
   const child = category.children.find((item) => item.slug === sub);
+  const marca = textFrom(query.marca) || undefined;
 
   return (
     <section className="mx-auto max-w-6xl pt-10 pb-8">
@@ -59,6 +61,7 @@ async function CategoryShell({ params, searchParams }: CategoryParams) {
             query={{
               q: textFrom(query.q) || undefined,
               subcategoria: child ? child.slug : undefined,
+              marca,
             }}
           />
         ) : null}
@@ -83,6 +86,7 @@ async function CategoryProducts({
   const q = textFrom(query.q);
   const sub = textFrom(query.subcategoria);
   const child = category.children.find((item) => item.slug === sub);
+  const marca = textFrom(query.marca);
   const categorySlug = child?.slug ?? slug;
   const minPrice = intFrom(query.min_price);
   const maxPrice = intFrom(query.max_price);
@@ -99,6 +103,7 @@ async function CategoryProducts({
   }
   const products = await getProducts({
     category: categorySlug,
+    brand: marca || undefined,
     page: pageFrom(query.page),
     q,
     minPrice,
@@ -114,6 +119,7 @@ async function CategoryProducts({
       query={{
         q: q || undefined,
         subcategoria: child ? child.slug : undefined,
+        marca: marca || undefined,
         min_price: minPrice !== undefined ? String(minPrice) : undefined,
         max_price: maxPrice !== undefined ? String(maxPrice) : undefined,
       }}

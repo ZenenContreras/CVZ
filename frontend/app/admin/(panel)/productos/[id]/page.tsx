@@ -5,7 +5,7 @@ import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { VariantManager } from "@/components/admin/VariantManager";
 import { saveProduct } from "@/lib/admin";
-import { getAdminProduct } from "@/lib/admin-api";
+import { getAdminBrands, getAdminProduct } from "@/lib/admin-api";
 import { getCategories } from "@/lib/api";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
@@ -18,12 +18,16 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
 
 async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [product, categories] = await Promise.all([getAdminProduct(id), getCategories()]);
+  const [product, categories, brands] = await Promise.all([
+    getAdminProduct(id),
+    getCategories(),
+    getAdminBrands(),
+  ]);
   if (!product) notFound();
   return (
     <section>
       <h1 className="mb-6 text-2xl font-semibold">Editar producto</h1>
-      <ProductForm action={saveProduct} product={product} categories={categories} />
+      <ProductForm action={saveProduct} product={product} categories={categories} brands={brands} />
       <VariantManager productID={product.id} variants={product.variants ?? []} />
       <p className="mt-6">
         <Link href="/admin/productos" className="text-sm hover:underline">

@@ -34,6 +34,12 @@ type AdminStore interface {
 	DeleteVariant(ctx context.Context, productID, variantID int64) error
 	DeleteProduct(ctx context.Context, id int64) error
 	SetVariantImage(ctx context.Context, variantID int64, path string) error
+	ListBrands(ctx context.Context) ([]model.Brand, error)
+	BrandByID(ctx context.Context, id int64) (model.Brand, error)
+	InsertBrand(ctx context.Context, name, slug string) (model.Brand, error)
+	UpdateBrand(ctx context.Context, id int64, name string) error
+	CountProductsWithBrand(ctx context.Context, id int64) (int, error)
+	DeleteBrand(ctx context.Context, id int64) error
 }
 
 type Admin struct {
@@ -161,7 +167,7 @@ func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
 }
 
 func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Product, error) {
-	in, err := cleanProduct(in)
+	in, err := s.placeProduct(ctx, in)
 	if err != nil {
 		return model.Product{}, err
 	}
@@ -176,7 +182,7 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 }
 
 func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Product, error) {
-	in, err := cleanProduct(in)
+	in, err := s.placeProduct(ctx, in)
 	if err != nil {
 		return model.Product{}, err
 	}
@@ -324,6 +330,114 @@ func cleanName(name string) (string, error) {
 		return "", &model.StatusError{Status: 400, Msg: "El nombre es obligatorio y debe tener hasta 120 caracteres."}
 	}
 	return name, nil
+}
+
+func (s *Admin) Brands(ctx context.Context) ([]model.Brand, error) {
+	items, err := s.store.ListBrands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.Brand{}
+	}
+	return items, nil
+}
+
+func (s *Admin) CreateBrand(ctx context.Context, name string) (model.Brand, error) {
+	name, err := cleanName(name)
+	if err != nil {
+		return model.Brand{}, err
+	}
+	var saved model.Brand
+	err = trySlugs(slugify(name), func(slug string) error {
+		var insertErr error
+		saved, insertErr = s.store.InsertBrand(ctx, name, slug)
+		return insertErr
+	})
+	return saved, err
+}
+
+func (s *Admin) UpdateBrand(ctx context.Context, id int64, name string) error {
+	name, err := cleanName(name)
+	if err != nil {
+		return err
+	}
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	return s.store.UpdateBrand(ctx, id, name)
+}
+
+func (s *Admin) DeleteBrand(ctx context.Context, id int64) error {
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	n, err := s.store.CountProductsWithBrand(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n > 0 {
+		return brandInUse()
+	}
+	err = s.store.DeleteBrand(ctx, id)
+	if isForeignKey(err) {
+		return brandInUse()
+	}
+	return err
+}
+
+func brandInUse() error {
+	return &model.StatusError{
+		Status: 409,
+		Msg:    "Esa marca tiene productos. Quítala de esos productos antes de eliminarla.",
+	}
+}
+
+func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Product, error) {
+	in, err := cleanProduct(in)
+	if err != nil {
+		return model.Product{}, err
+	}
+	found := false
+	var parent *int64
+	if in.CategoryID != nil && *in.CategoryID > 0 {
+		cat, lookupErr := s.store.CategoryByID(ctx, *in.CategoryID)
+		if lookupErr != nil && !errors.Is(lookupErr, model.ErrNotFound) {
+			return model.Product{}, lookupErr
+		}
+		if lookupErr == nil {
+			found = true
+			parent = cat.ParentID
+		}
+	}
+	in.CategoryID, err = requireSubcategory(in.CategoryID, parent, found)
+	if err != nil {
+		return model.Product{}, err
+	}
+	in.BrandID = normalizeBrand(in.BrandID)
+	if in.BrandID != nil {
+		if _, lookupErr := s.store.BrandByID(ctx, *in.BrandID); lookupErr != nil {
+			if errors.Is(lookupErr, model.ErrNotFound) {
+				return model.Product{}, &model.StatusError{Status: 400, Msg: "La marca no existe."}
+			}
+			return model.Product{}, lookupErr
+		}
+	}
+	return in, nil
+}
+
+func requireSubcategory(id, parentID *int64, found bool) (*int64, error) {
+	if !found || id == nil || *id < 1 || parentID == nil {
+		return nil, &model.StatusError{Status: 400, Msg: "Elige una subcategoría."}
+	}
+	return id, nil
+}
+
+func normalizeBrand(id *int64) *int64 {
+	if id == nil || *id < 1 {
+		return nil
+	}
+	return id
 }
 
 func cleanProduct(in model.Product) (model.Product, error) {

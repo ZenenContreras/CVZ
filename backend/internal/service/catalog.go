@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"sort"
+	"strings"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 )
@@ -12,7 +13,8 @@ type CatalogStore interface {
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
 	PriceBounds(ctx context.Context, categorySlug string) (min, max int64, err error)
-	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
+	ActiveBrandsByRoot(ctx context.Context) (map[int64][]model.Brand, error)
+	ListProducts(ctx context.Context, categorySlug, query, pattern, brandSlug string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 }
@@ -30,7 +32,17 @@ func (s *Catalog) Categories(ctx context.Context) ([]model.Category, error) {
 	if err != nil {
 		return nil, err
 	}
-	return buildTree(flat), nil
+	tree := buildTree(flat)
+	brands, err := s.store.ActiveBrandsByRoot(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i := range tree {
+		if list := brands[tree[i].ID]; len(list) > 0 {
+			tree[i].Brands = list
+		}
+	}
+	return tree, nil
 }
 
 func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, error) {
@@ -57,7 +69,7 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 	return cat, nil
 }
 
-func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
+func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery, brandSlug string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
 	query, err := NormalizeQuery(rawQuery)
 	if err != nil {
 		return model.ProductPage{}, err
@@ -66,7 +78,7 @@ func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, m
 		return model.ProductPage{}, err
 	}
 	page, pageSize = normalizePage(page, pageSize)
-	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), minPrice, maxPrice, pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), strings.TrimSpace(brandSlug), minPrice, maxPrice, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}

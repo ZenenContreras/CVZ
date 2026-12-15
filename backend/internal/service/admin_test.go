@@ -46,6 +46,29 @@ func TestBlockCategoryDelete(t *testing.T) {
 	}
 }
 
+func TestRequireSubcategoryAndBrand(t *testing.T) {
+	id := int64(2)
+	parent := int64(1)
+	if _, err := requireSubcategory(nil, nil, false); err == nil {
+		t.Fatal("sin subcategoría debería fallar")
+	}
+	if _, err := requireSubcategory(&id, nil, true); err == nil {
+		t.Fatal("una categoría raíz no es subcategoría")
+	}
+	got, err := requireSubcategory(&id, &parent, true)
+	if err != nil || got == nil || *got != id {
+		t.Fatalf("subcategoría: %v %v", got, err)
+	}
+	zero := int64(0)
+	if normalizeBrand(nil) != nil || normalizeBrand(&zero) != nil {
+		t.Fatal("marca vacía debería quedar en nulo")
+	}
+	five := int64(5)
+	if brand := normalizeBrand(&five); brand == nil || *brand != 5 {
+		t.Fatalf("marca: %v", brand)
+	}
+}
+
 func TestCleanProductMinQty(t *testing.T) {
 	_, err := cleanProduct(model.Product{Name: "Cuaderno", MinQty: 0})
 	if err == nil {

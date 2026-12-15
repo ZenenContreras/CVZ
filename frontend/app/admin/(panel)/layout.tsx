@@ -30,6 +30,9 @@ async function Panel({ children }: { children: React.ReactNode }) {
         <Link href="/admin/categorias" className="hover:underline">
           Categorías
         </Link>
+        <Link href="/admin/marcas" className="hover:underline">
+          Marcas
+        </Link>
         <Link href="/admin/subcategorias" className="hover:underline">
           Subcategorías
         </Link>

@@ -15,16 +15,18 @@ import { PriceField } from "@/components/admin/PriceField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
-import type { Category, Product } from "@/lib/api";
+import type { Brand, Category, Product } from "@/lib/api";
 
 export function ProductForm({
   action,
   product,
   categories,
+  brands,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   product?: Product;
   categories: Category[];
+  brands: Brand[];
 }) {
   const { push } = useToast();
   const [state, dispatch, pending] = useActionState(action, { error: "" });
@@ -32,6 +34,7 @@ export function ProductForm({
   const [formKey, setFormKey] = useState(0);
   const initial = useMemo(() => placement(categories, product?.category_id ?? null), [categories, product?.category_id]);
   const [rootID, setRootID] = useState(initial.rootID);
+  const [brandID, setBrandID] = useState<number | "">(product?.brand_id ?? "");
   const [subID, setSubID] = useState(initial.subID);
   const [preview, setPreview] = useState(product?.image ?? "");
   const formRef = useRef<HTMLFormElement>(null);
@@ -50,6 +53,7 @@ export function ProductForm({
     if (state.ok && !product) {
       setFormKey((n) => n + 1);
       setRootID("");
+      setBrandID("");
       setSubID("");
       setPreview("");
     }
@@ -96,6 +100,7 @@ export function ProductForm({
           <span className="text-sm">Categoría</span>
           <select
             name="category_id"
+            required
             value={rootID}
             onChange={(event) => {
               const next = event.target.value ? Number(event.target.value) : "";
@@ -104,7 +109,7 @@ export function ProductForm({
             }}
             className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
           >
-            <option value="">Sin categoría</option>
+            <option value="">Elige una</option>
             {categories.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
@@ -113,21 +118,43 @@ export function ProductForm({
           </select>
         </label>
         <label className="block">
+          <span className="text-sm">Marca</span>
+          <select
+            name="brand_id"
+            value={brandID}
+            onChange={(event) => setBrandID(event.target.value ? Number(event.target.value) : "")}
+            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
+          >
+            <option value="">Sin marca</option>
+            {brands.map((brand) => (
+              <option key={brand.id} value={brand.id}>
+                {brand.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
           <span className="text-sm">Subcategoría</span>
           <select
             name="subcategory_id"
+            required
             value={subID}
             onChange={(event) => setSubID(event.target.value ? Number(event.target.value) : "")}
             disabled={!root || subs.length === 0}
             className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2 disabled:bg-stone-100"
           >
-            <option value="">{subs.length === 0 ? "Sin subcategorías" : "Sin subcategoría"}</option>
+            <option value="">{subs.length === 0 ? "Sin subcategorías" : "Elige una"}</option>
             {subs.map((category) => (
               <option key={category.id} value={category.id}>
                 {category.name}
               </option>
             ))}
           </select>
+          {root && subs.length === 0 ? (
+            <span className="mt-1 block text-sm text-stone-600">
+              Esta categoría no tiene subcategorías. Créala antes de guardar.
+            </span>
+          ) : null}
         </label>
         <label className="block">
           <span className="flex items-center gap-2">
@@ -191,7 +218,7 @@ export function ProductForm({
         ) : null}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || rootID === "" || subID === ""}
           className="rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60"
         >
           {pending ? "Guardando…" : "Guardar"}

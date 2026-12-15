@@ -31,6 +31,10 @@ var registered = []struct {
 	{"delete", "/api/admin/categories/{id}"},
 	{"post", "/api/admin/categories/{id}/image"},
 	{"post", "/api/admin/categories/{id}/move"},
+	{"get", "/api/admin/brands"},
+	{"post", "/api/admin/brands"},
+	{"patch", "/api/admin/brands/{id}"},
+	{"delete", "/api/admin/brands/{id}"},
 }
 
 func TestSpecCoversRegisteredRoutes(t *testing.T) {
