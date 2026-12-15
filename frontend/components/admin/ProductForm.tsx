@@ -28,6 +28,7 @@ export function ProductForm({
 }) {
   const { push } = useToast();
   const [state, dispatch, pending] = useActionState(action, { error: "" });
+  const seen = useRef(state);
   const [formKey, setFormKey] = useState(0);
   const initial = useMemo(() => placement(categories, product?.category_id ?? null), [categories, product?.category_id]);
   const [rootID, setRootID] = useState(initial.rootID);
@@ -39,6 +40,8 @@ export function ProductForm({
   const subs = root?.children ?? [];
 
   useEffect(() => {
+    if (seen.current === state) return;
+    seen.current = state;
     if (state.error) push(state.error, "error");
     if (state.notice) {
       push(state.notice);

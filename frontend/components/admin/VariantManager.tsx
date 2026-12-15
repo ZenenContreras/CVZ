@@ -17,11 +17,16 @@ export function VariantManager({
   const [createState, createAction, creating] = useActionState(createVariant, { error: "" } as FormState);
   const [updateState, updateAction, updating] = useActionState(updateVariant, { error: "" } as FormState);
   const [deleteState, deleteAction, deleting] = useActionState(deleteVariant, { error: "" } as FormState);
+  const seenCreate = useRef(createState);
+  const seenUpdate = useRef(updateState);
+  const seenDelete = useRef(deleteState);
   const [preview, setPreview] = useState("");
   const [createKey, setCreateKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (seenCreate.current === createState) return;
+    seenCreate.current = createState;
     if (createState.error) push(createState.error, "error");
     if (createState.notice) {
       push(createState.notice);
@@ -33,11 +38,15 @@ export function VariantManager({
   }, [createState, push]);
 
   useEffect(() => {
+    if (seenUpdate.current === updateState) return;
+    seenUpdate.current = updateState;
     if (updateState.error) push(updateState.error, "error");
     if (updateState.notice) push(updateState.notice);
   }, [updateState, push]);
 
   useEffect(() => {
+    if (seenDelete.current === deleteState) return;
+    seenDelete.current = deleteState;
     if (deleteState.error) push(deleteState.error, "error");
     if (deleteState.notice) push(deleteState.notice);
   }, [deleteState, push]);

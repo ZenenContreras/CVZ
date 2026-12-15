@@ -18,9 +18,18 @@ export function ActionForm({
   const { push } = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(action, { error: "" });
+  const seen = useRef(state);
+  const scrollY = useRef<number | null>(null);
   const [key, setKey] = useState(0);
 
   useEffect(() => {
+    if (scrollY.current != null) {
+      const y = scrollY.current;
+      scrollY.current = null;
+      requestAnimationFrame(() => window.scrollTo(0, y));
+    }
+    if (seen.current === state) return;
+    seen.current = state;
     if (state.error) push(state.error, "error");
     if (state.notice) {
       push(state.notice);
@@ -30,7 +39,15 @@ export function ActionForm({
   }, [state, push, resetOnOk]);
 
   return (
-    <form ref={formRef} key={resetOnOk ? key : undefined} action={formAction} className={className}>
+    <form
+      ref={formRef}
+      key={resetOnOk ? key : undefined}
+      action={formAction}
+      className={className}
+      onSubmit={() => {
+        scrollY.current = window.scrollY;
+      }}
+    >
       {state.error ? (
         <p role="alert" className="mb-3 w-full text-sm text-red-800">
           {state.error}

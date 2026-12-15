@@ -229,6 +229,17 @@ export async function updateSubcategory(_prev: FormState, formData: FormData): P
   return { error: "", notice: "Cambios hechos" };
 }
 
+export async function deleteCategory(_prev: FormState, formData: FormData): Promise<FormState> {
+  const id = String(formData.get("id") ?? "");
+  const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
+  if (!res.ok) return { error: res.error };
+  revalidatePath("/admin/categorias");
+  revalidatePath("/admin/subcategorias");
+  revalidatePath("/admin/productos");
+  revalidatePath("/", "layout");
+  return { error: "", notice: "Categoría eliminada" };
+}
+
 export async function deleteSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");

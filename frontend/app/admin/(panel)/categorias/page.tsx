@@ -1,21 +1,33 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { CategoryPhotoButton } from "@/components/admin/CategoryPhotoButton";
 import { CountedField } from "@/components/admin/CountedField";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
-import { createCategory, moveCategory, updateCategory, uploadCategoryImage } from "@/lib/admin";
+import { createCategory, deleteCategory, moveCategory, updateCategory, uploadCategoryImage } from "@/lib/admin";
 import { getCategories } from "@/lib/api";
 
-export default function CategoriesPage() {
+export default function CategoriesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ eliminar?: string; seguro?: string }>;
+}) {
   return (
     <Suspense fallback={<AdminSkeleton />}>
-      <CategoryAdmin />
+      <CategoryAdmin searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function CategoryAdmin() {
+async function CategoryAdmin({
+  searchParams,
+}: {
+  searchParams: Promise<{ eliminar?: string; seguro?: string }>;
+}) {
+  const query = await searchParams;
+  const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
+  const seguro = query.seguro === "1";
   const categories = await getCategories();
 
   return (
@@ -37,8 +49,8 @@ async function CategoryAdmin() {
         ) : (
           <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
             {categories.map((category, index) => (
-              <li key={category.id} className="flex flex-wrap items-end gap-3 px-4 py-3">
-                <div className="flex items-center gap-3">
+              <li key={category.id} className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-end sm:px-4">
+                <div className="flex shrink-0 items-center gap-3">
                   {category.image ? (
                     // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
                     <img src={category.image} alt="" className="size-14 object-cover" />
@@ -52,44 +64,83 @@ async function CategoryAdmin() {
                     <CategoryPhotoButton />
                   </ActionForm>
                 </div>
-                <ActionForm action={updateCategory} className="flex min-w-[12rem] flex-1 flex-wrap items-end gap-3">
-                  <input type="hidden" name="id" value={category.id} />
-                  <div className="min-w-[12rem] flex-1">
-                    <CountedField
-                      label={`Nombre de ${category.name}`}
-                      name="name"
-                      max={120}
-                      required
-                      defaultValue={category.name}
-                    />
+                <div className="flex min-w-0 flex-1 flex-wrap items-end gap-x-3 gap-y-2">
+                  <ActionForm action={updateCategory} className="flex min-w-0 items-end gap-2">
+                    <input type="hidden" name="id" value={category.id} />
+                    <div className="w-full min-w-0 max-w-48">
+                      <CountedField
+                        label={`Nombre de ${category.name}`}
+                        name="name"
+                        max={120}
+                        required
+                        defaultValue={category.name}
+                      />
+                    </div>
+                    <button type="submit" className="h-10 shrink-0 rounded bg-stone-900 px-3 text-sm text-white">
+                      Guardar
+                    </button>
+                  </ActionForm>
+                  <div className="flex h-10 shrink-0 items-center">
+                    <ActionForm action={moveCategory}>
+                      <input type="hidden" name="id" value={category.id} />
+                      <input type="hidden" name="dir" value={-1} />
+                      <button
+                        type="submit"
+                        disabled={index === 0}
+                        className="h-10 px-2 text-sm hover:underline disabled:text-stone-400 disabled:no-underline"
+                      >
+                        Subir
+                      </button>
+                    </ActionForm>
+                    <ActionForm action={moveCategory}>
+                      <input type="hidden" name="id" value={category.id} />
+                      <input type="hidden" name="dir" value={1} />
+                      <button
+                        type="submit"
+                        disabled={index === categories.length - 1}
+                        className="h-10 px-2 text-sm hover:underline disabled:text-stone-400 disabled:no-underline"
+                      >
+                        Bajar
+                      </button>
+                    </ActionForm>
                   </div>
-                  <button type="submit" className="h-10 rounded bg-stone-900 px-4 text-sm text-white">
-                    Guardar
-                  </button>
-                </ActionForm>
-                <div className="flex gap-2 pb-1">
-                  <ActionForm action={moveCategory}>
-                    <input type="hidden" name="id" value={category.id} />
-                    <input type="hidden" name="dir" value={-1} />
-                    <button
-                      type="submit"
-                      disabled={index === 0}
-                      className="h-10 px-2 text-sm hover:underline disabled:text-stone-400 disabled:no-underline"
+                  {eliminar === String(category.id) && seguro ? (
+                    <ActionForm
+                      action={deleteCategory}
+                      className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm"
                     >
-                      Subir
-                    </button>
-                  </ActionForm>
-                  <ActionForm action={moveCategory}>
-                    <input type="hidden" name="id" value={category.id} />
-                    <input type="hidden" name="dir" value={1} />
-                    <button
-                      type="submit"
-                      disabled={index === categories.length - 1}
-                      className="h-10 px-2 text-sm hover:underline disabled:text-stone-400 disabled:no-underline"
+                      <input type="hidden" name="id" value={category.id} />
+                      <p>¿Seguro? Se quita del catálogo y no se puede deshacer.</p>
+                      <button type="submit" className="inline-flex h-10 items-center text-red-800 hover:underline">
+                        Sí, borrarla
+                      </button>
+                      <Link href="/admin/categorias" scroll={false} className="inline-flex h-10 items-center hover:underline">
+                        Cancelar
+                      </Link>
+                    </ActionForm>
+                  ) : eliminar === String(category.id) ? (
+                    <p className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
+                      <span>¿Estás seguro de borrarla?</span>
+                      <Link
+                        href={`/admin/categorias?eliminar=${category.id}&seguro=1`}
+                        scroll={false}
+                        className="inline-flex h-10 items-center text-red-800 hover:underline"
+                      >
+                        Sí, estoy seguro
+                      </Link>
+                      <Link href="/admin/categorias" scroll={false} className="inline-flex h-10 items-center hover:underline">
+                        Cancelar
+                      </Link>
+                    </p>
+                  ) : (
+                    <Link
+                      href={`/admin/categorias?eliminar=${category.id}`}
+                      scroll={false}
+                      className="ml-auto inline-flex h-10 items-center text-sm text-red-800 hover:underline"
                     >
-                      Bajar
-                    </button>
-                  </ActionForm>
+                      Eliminar
+                    </Link>
+                  )}
                 </div>
               </li>
             ))}
