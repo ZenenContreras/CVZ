@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath, updateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminSend, adminUpload } from "@/lib/admin-api";
 import { endSession, startSession } from "@/lib/admin-session";
@@ -158,7 +158,6 @@ export async function createCategory(_prev: FormState, formData: FormData): Prom
     parent_id: null,
   });
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/categorias");
   revalidatePath("/");
   return { error: "", notice: "Categoría creada", ok: true };
@@ -171,7 +170,6 @@ export async function updateCategory(_prev: FormState, formData: FormData): Prom
     parent_id: null,
   });
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/categorias");
   revalidatePath("/");
   return { error: "", notice: "Cambios hechos" };
@@ -201,7 +199,6 @@ export async function moveCategory(_prev: FormState, formData: FormData): Promis
   }
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}/move`, "POST", { dir });
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/categorias");
   revalidatePath("/");
   return { error: "", notice: "Orden actualizado" };
@@ -215,7 +212,6 @@ export async function createSubcategory(_prev: FormState, formData: FormData): P
     parent_id: parent,
   });
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/subcategorias");
   return { error: "", notice: "Subcategoría creada", ok: true };
 }
@@ -229,7 +225,6 @@ export async function updateSubcategory(_prev: FormState, formData: FormData): P
     parent_id: parent,
   });
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/subcategorias");
   return { error: "", notice: "Cambios hechos" };
 }
@@ -247,7 +242,6 @@ export async function deleteCategory(_prev: FormState, formData: FormData): Prom
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/categorias");
   revalidatePath("/admin/subcategorias");
   revalidatePath("/admin/productos");
@@ -259,7 +253,6 @@ export async function deleteSubcategory(_prev: FormState, formData: FormData): P
   const id = String(formData.get("id") ?? "");
   const res = await adminSend(`/api/admin/categories/${encodeURIComponent(id)}`, "DELETE");
   if (!res.ok) return { error: res.error };
-  updateTag("categories");
   revalidatePath("/admin/subcategorias");
   return { error: "", notice: "Subcategoría eliminada" };
 }
