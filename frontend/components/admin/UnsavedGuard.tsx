@@ -4,9 +4,11 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 export function UnsavedGuard({ children }: { children: ReactNode }) {
   const root = useRef<HTMLDivElement>(null);
-  const dirtyForms = useRef(new Map<HTMLFormElement, number>());
+  const dirtyForms = useRef(new Set<HTMLFormElement>());
+  const baselines = useRef(new WeakMap<HTMLFormElement, string>());
   const generation = useRef(new WeakMap<HTMLFormElement, number>());
   const pending = useRef(new WeakMap<HTMLFormElement, number>());
+  const submitted = useRef(new WeakMap<HTMLFormElement, string>());
   const [dirty, setDirty] = useState(false);
   const [href, setHref] = useState<string | null>(null);
 
@@ -14,36 +16,78 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
     const node = root.current;
     if (!node) return;
 
+    const ensureBaseline = (form: HTMLFormElement) => {
+      if (!baselines.current.has(form)) {
+        baselines.current.set(form, formSignature(form));
+      }
+    };
+
+    const syncForm = (form: HTMLFormElement) => {
+      ensureBaseline(form);
+      const next = (generation.current.get(form) ?? 0) + 1;
+      generation.current.set(form, next);
+      if (formSignature(form) === baselines.current.get(form)) {
+        dirtyForms.current.delete(form);
+      } else {
+        dirtyForms.current.add(form);
+      }
+      setDirty(dirtyForms.current.size > 0);
+    };
+
     const touch = (event: Event) => {
       const form = controlForm(event.target);
       if (!form || !node.contains(form)) return;
-      const next = (generation.current.get(form) ?? 0) + 1;
-      generation.current.set(form, next);
-      dirtyForms.current.set(form, next);
-      setDirty(true);
+      // After React updates controlled / hidden fields.
+      queueMicrotask(() => {
+        if (node.contains(form)) syncForm(form);
+      });
+    };
+
+    const onFocusIn = (event: Event) => {
+      const form = controlForm(event.target);
+      if (!form || !node.contains(form)) return;
+      ensureBaseline(form);
     };
 
     const onSubmit = (event: Event) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement) || !node.contains(form)) return;
       pending.current.set(form, generation.current.get(form) ?? 0);
+      submitted.current.set(form, formSignature(form));
     };
 
     const onSaved = (event: Event) => {
       const form = event.target;
       if (!(form instanceof HTMLFormElement)) return;
       const snap = pending.current.get(form);
-      if (snap !== undefined && snap === generation.current.get(form)) {
+      const saved = submitted.current.get(form);
+      if (snap === undefined || saved === undefined) return;
+      baselines.current.set(form, saved);
+      if (formSignature(form) === saved) {
         dirtyForms.current.delete(form);
+      } else {
+        dirtyForms.current.add(form);
       }
       setDirty(dirtyForms.current.size > 0);
     };
 
+    const watchForms = () => {
+      for (const form of node.querySelectorAll("form")) {
+        ensureBaseline(form);
+      }
+    };
+    watchForms();
+    const mo = new MutationObserver(watchForms);
+    mo.observe(node, { childList: true, subtree: true });
+
+    node.addEventListener("focusin", onFocusIn);
     node.addEventListener("input", touch);
     node.addEventListener("change", touch);
     node.addEventListener("submit", onSubmit);
     node.addEventListener("cvz-saved", onSaved);
     return () => {
+      mo.disconnect();
+      node.removeEventListener("focusin", onFocusIn);
       node.removeEventListener("input", touch);
       node.removeEventListener("change", touch);
       node.removeEventListener("submit", onSubmit);
@@ -112,6 +156,30 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
       ) : null}
     </div>
   );
+}
+
+function formSignature(form: HTMLFormElement) {
+  const parts: string[] = [];
+  for (const el of Array.from(form.elements)) {
+    if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) {
+      continue;
+    }
+    if (!el.name || el.disabled) continue;
+    if (el instanceof HTMLInputElement) {
+      if (el.type === "button" || el.type === "submit" || el.type === "reset") continue;
+      if (el.type === "checkbox" || el.type === "radio") {
+        parts.push(`${el.type}:${el.name}:${el.value}:${el.checked ? "1" : "0"}`);
+        continue;
+      }
+      if (el.type === "file") {
+        const file = el.files?.[0];
+        parts.push(`file:${el.name}:${file ? `${file.name}:${file.size}:${file.lastModified}` : ""}`);
+        continue;
+      }
+    }
+    parts.push(`${el.tagName}:${el.name}:${el.value}`);
+  }
+  return parts.join("\n");
 }
 
 function controlForm(target: EventTarget | null) {

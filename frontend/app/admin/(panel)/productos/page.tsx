@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
+import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductFilters } from "@/components/admin/ProductFilters";
 import { Pagination } from "@/components/catalog/Pagination";
 import { deleteProduct } from "@/lib/admin";
@@ -15,13 +15,47 @@ export default function ProductsPage({
   searchParams: Promise<{ page?: string; categoria?: string; q?: string; eliminar?: string; seguro?: string }>;
 }) {
   return (
-    <Suspense fallback={<AdminSkeleton />}>
-      <ProductAdmin searchParams={searchParams} />
-    </Suspense>
+    <section>
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Productos</h1>
+        <Link href="/admin/productos/nuevo" className="rounded bg-stone-900 px-4 py-2 text-white">
+          Nuevo producto
+        </Link>
+      </div>
+      <Suspense fallback={<FiltersSkeleton />}>
+        <ProductFiltersLoader searchParams={searchParams} />
+      </Suspense>
+      <Suspense fallback={<AdminListSkeleton />}>
+        <ProductList searchParams={searchParams} />
+      </Suspense>
+    </section>
   );
 }
 
-async function ProductAdmin({
+function FiltersSkeleton() {
+  return (
+    <div className="mb-6 flex flex-wrap items-end gap-3" aria-busy="true" aria-hidden="true">
+      <div className="h-16 w-40 bg-stone-200" />
+      <div className="h-16 min-w-56 flex-1 bg-stone-200" />
+      <div className="h-10 w-20 bg-stone-200" />
+    </div>
+  );
+}
+
+async function ProductFiltersLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string; categoria?: string; q?: string; eliminar?: string; seguro?: string }>;
+}) {
+  const query = await searchParams;
+  const categoria = typeof query.categoria === "string" ? query.categoria : "";
+  const q = textFrom(query.q);
+  const categories = await getCategories();
+  const flat = flatCategories(categories);
+  return <ProductFilters categories={flat} categoria={categoria} q={q} />;
+}
+
+async function ProductList({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string; categoria?: string; q?: string; eliminar?: string; seguro?: string }>;
@@ -41,14 +75,7 @@ async function ProductAdmin({
   const names = new Map(flat.map((category) => [category.id, category.label]));
 
   return (
-    <section>
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Productos</h1>
-        <Link href="/admin/productos/nuevo" className="rounded bg-stone-900 px-4 py-2 text-white">
-          Nuevo producto
-        </Link>
-      </div>
-      <ProductFilters categories={flat} categoria={categoria} q={q} />
+    <>
       {products.items.length === 0 ? (
         <p>No hay productos.</p>
       ) : (
@@ -122,7 +149,7 @@ async function ProductAdmin({
         path="/admin/productos"
         query={{ ...(categoria ? { categoria } : {}), ...(q ? { q } : {}) }}
       />
-    </section>
+    </>
   );
 }
 

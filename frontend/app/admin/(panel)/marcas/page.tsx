@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { ActionForm } from "@/components/admin/ActionForm";
-import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
+import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { CountedField } from "@/components/admin/CountedField";
 import { SubmitWhenDirty } from "@/components/admin/SubmitWhenDirty";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
@@ -13,22 +13,6 @@ export default function BrandsPage({
 }: {
   searchParams: Promise<{ eliminar?: string }>;
 }) {
-  return (
-    <Suspense fallback={<AdminSkeleton />}>
-      <BrandAdmin searchParams={searchParams} />
-    </Suspense>
-  );
-}
-
-async function BrandAdmin({
-  searchParams,
-}: {
-  searchParams: Promise<{ eliminar?: string }>;
-}) {
-  const query = await searchParams;
-  const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
-  const brands = await getAdminBrands();
-
   return (
     <UnsavedGuard>
       <section>
@@ -42,45 +26,61 @@ async function BrandAdmin({
           </div>
           <SubmitWhenDirty label="Crear" />
         </ActionForm>
-        {brands.length === 0 ? (
-          <p>No hay marcas.</p>
-        ) : (
-          <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
-            {brands.map((brand) => (
-              <li key={brand.id} className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
-                <ActionForm action={updateBrand} className="flex flex-wrap items-end gap-3">
-                  <input type="hidden" name="id" value={brand.id} />
-                  <div className="w-full min-w-0 max-w-72">
-                    <CountedField
-                      label={`Nombre de ${brand.name}`}
-                      name="name"
-                      max={120}
-                      required
-                      defaultValue={brand.name}
-                    />
-                  </div>
-                  <SubmitWhenDirty label="Guardar" nameBaseline={brand.name} />
-                </ActionForm>
-                {eliminar === String(brand.id) ? (
-                  <ActionForm action={deleteBrand} className="flex items-center gap-3 pb-1 text-sm">
-                    <input type="hidden" name="id" value={brand.id} />
-                    <button type="submit" className="text-red-800 hover:underline">
-                      Sí, eliminar
-                    </button>
-                    <Link href="/admin/marcas" className="hover:underline">
-                      Cancelar
-                    </Link>
-                  </ActionForm>
-                ) : (
-                  <Link href={`/admin/marcas?eliminar=${brand.id}`} className="pb-1 text-sm text-red-800 hover:underline">
-                    Eliminar
-                  </Link>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
+        <Suspense fallback={<AdminListSkeleton />}>
+          <BrandList searchParams={searchParams} />
+        </Suspense>
       </section>
     </UnsavedGuard>
+  );
+}
+
+async function BrandList({
+  searchParams,
+}: {
+  searchParams: Promise<{ eliminar?: string }>;
+}) {
+  const query = await searchParams;
+  const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
+  const brands = await getAdminBrands();
+
+  if (brands.length === 0) {
+    return <p>No hay marcas.</p>;
+  }
+
+  return (
+    <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
+      {brands.map((brand) => (
+        <li key={brand.id} className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
+          <ActionForm action={updateBrand} className="flex flex-wrap items-end gap-3">
+            <input type="hidden" name="id" value={brand.id} />
+            <div className="w-full min-w-0 max-w-72">
+              <CountedField
+                label={`Nombre de ${brand.name}`}
+                name="name"
+                max={120}
+                required
+                defaultValue={brand.name}
+              />
+            </div>
+            <SubmitWhenDirty label="Guardar" nameBaseline={brand.name} />
+          </ActionForm>
+          {eliminar === String(brand.id) ? (
+            <ActionForm action={deleteBrand} className="flex items-center gap-3 pb-1 text-sm">
+              <input type="hidden" name="id" value={brand.id} />
+              <button type="submit" className="text-red-800 hover:underline">
+                Sí, eliminar
+              </button>
+              <Link href="/admin/marcas" className="hover:underline">
+                Cancelar
+              </Link>
+            </ActionForm>
+          ) : (
+            <Link href={`/admin/marcas?eliminar=${brand.id}`} className="pb-1 text-sm text-red-800 hover:underline">
+              Eliminar
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
