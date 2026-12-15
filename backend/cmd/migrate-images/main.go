@@ -32,9 +32,9 @@ func main() {
 		log.Fatal(err)
 	}
 	failed := 0
-	for _, row := range rows {
-		if err := migrateOne(ctx, repo, cfg.ImagesDir, row); err != nil {
-			log.Printf("%s %d: %v", row.Kind, row.ID, err)
+	for i := range rows {
+		if err := migrateOne(ctx, repo, cfg.ImagesDir, rows, i); err != nil {
+			log.Printf("%s %d: %v", rows[i].Kind, rows[i].ID, err)
 			failed++
 		}
 	}
@@ -44,7 +44,8 @@ func main() {
 	}
 }
 
-func migrateOne(ctx context.Context, repo *repository.Catalog, dir string, row repository.StoredImage) error {
+func migrateOne(ctx context.Context, repo *repository.Catalog, dir string, rows []repository.StoredImage, i int) error {
+	row := rows[i]
 	stem, err := imageStem(row)
 	if err != nil {
 		return err
@@ -53,7 +54,7 @@ func migrateOne(ctx context.Context, repo *repository.Catalog, dir string, row r
 	if name == "." || name == string(filepath.Separator) || strings.Contains(name, "..") {
 		return fmt.Errorf("ruta inválida")
 	}
-	buf, err := os.ReadFile(filepath.Join(dir, name))
+	buf, err := readImage(dir, name)
 	if err != nil {
 		return err
 	}
@@ -88,13 +89,45 @@ func migrateOne(ctx context.Context, repo *repository.Catalog, dir string, row r
 			return setErr
 		}
 	}
-	for _, ext := range []string{".jpg", ".png", ".webp"} {
-		old := filepath.Join(dir, stem+ext)
-		if old != final {
-			os.Remove(old)
+	rows[i].Path = public
+	removeUnused(dir, rows, name, stem, final)
+	return nil
+}
+
+func readImage(dir, name string) ([]byte, error) {
+	buf, err := os.ReadFile(filepath.Join(dir, name))
+	if err == nil || !os.IsNotExist(err) {
+		return buf, err
+	}
+	ext := filepath.Ext(name)
+	if ext == "" || ext == ".webp" {
+		return nil, err
+	}
+	alt, err2 := os.ReadFile(filepath.Join(dir, strings.TrimSuffix(name, ext)+".webp"))
+	if err2 != nil {
+		return nil, err
+	}
+	return alt, nil
+}
+
+func removeUnused(dir string, rows []repository.StoredImage, name, stem, final string) {
+	candidates := []string{name, stem + ".jpg", stem + ".png", stem + ".webp"}
+	for _, base := range candidates {
+		path := filepath.Join(dir, base)
+		if path == final || referenced(rows, base) {
+			continue
+		}
+		os.Remove(path)
+	}
+}
+
+func referenced(rows []repository.StoredImage, base string) bool {
+	for _, row := range rows {
+		if filepath.Base(row.Path) == base {
+			return true
 		}
 	}
-	return nil
+	return false
 }
 
 func imageStem(row repository.StoredImage) (string, error) {
