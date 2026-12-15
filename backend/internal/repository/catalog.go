@@ -441,6 +441,17 @@ func (r *Catalog) UpdateVariant(ctx context.Context, productID, variantID int64,
 	return v, err
 }
 
+func (r *Catalog) DeleteProduct(ctx context.Context, id int64) error {
+	tag, err := r.pool.Exec(ctx, `DELETE FROM products WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return model.ErrNotFound
+	}
+	return nil
+}
+
 func (r *Catalog) DeleteVariant(ctx context.Context, productID, variantID int64) error {
 	tag, err := r.pool.Exec(ctx, `
 		DELETE FROM product_variants WHERE id = $1 AND product_id = $2

@@ -32,6 +32,7 @@ type AdminStore interface {
 	VariantByID(ctx context.Context, productID, variantID int64) (model.ProductVariant, error)
 	UpdateVariant(ctx context.Context, productID, variantID int64, name string, available bool) (model.ProductVariant, error)
 	DeleteVariant(ctx context.Context, productID, variantID int64) error
+	DeleteProduct(ctx context.Context, id int64) error
 	SetVariantImage(ctx context.Context, variantID int64, path string) error
 }
 
@@ -248,6 +249,13 @@ func (s *Admin) DeleteVariant(ctx context.Context, productID, variantID int64) e
 		return model.ErrNotFound
 	}
 	return s.store.DeleteVariant(ctx, productID, variantID)
+}
+
+func (s *Admin) DeleteProduct(ctx context.Context, id int64) error {
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	return s.store.DeleteProduct(ctx, id)
 }
 
 func (s *Admin) Products(ctx context.Context, categoria, rawQuery string, page, pageSize int) (model.ProductPage, error) {

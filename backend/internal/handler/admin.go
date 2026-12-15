@@ -26,6 +26,7 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/products", h.guard(http.HandlerFunc(h.createProduct)))
 	mux.Handle("GET /api/admin/products/{id}", h.guard(http.HandlerFunc(h.getProduct)))
 	mux.Handle("PATCH /api/admin/products/{id}", h.guard(http.HandlerFunc(h.updateProduct)))
+	mux.Handle("DELETE /api/admin/products/{id}", h.guard(http.HandlerFunc(h.deleteProduct)))
 	mux.Handle("POST /api/admin/products/{id}/image", h.guard(http.HandlerFunc(h.uploadImage)))
 	mux.Handle("POST /api/admin/products/{id}/variants", h.guard(http.HandlerFunc(h.createVariant)))
 	mux.Handle("PATCH /api/admin/products/{id}/variants/{variantID}", h.guard(http.HandlerFunc(h.updateVariant)))
@@ -281,6 +282,18 @@ func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, variant)
+}
+
+func (h *Admin) deleteProduct(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	if err := h.svc.DeleteProduct(r.Context(), id); err != nil {
+		fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Admin) deleteVariant(w http.ResponseWriter, r *http.Request) {

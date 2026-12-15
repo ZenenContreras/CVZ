@@ -31,9 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <CartProvider>
           <ToastProvider>
             <Header />
-            <Suspense fallback={<div className="h-16 border-b border-line bg-paper" />}>
-              <ShopSearch />
-            </Suspense>
+            <ShopSearch />
             <Suspense fallback={<main>{children}</main>}>
               <ShopFrame>
                 <main>{children as ReactNode}</main>

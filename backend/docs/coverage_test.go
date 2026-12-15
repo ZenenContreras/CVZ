@@ -21,6 +21,7 @@ var registered = []struct {
 	{"post", "/api/admin/products"},
 	{"get", "/api/admin/products/{id}"},
 	{"patch", "/api/admin/products/{id}"},
+	{"delete", "/api/admin/products/{id}"},
 	{"post", "/api/admin/products/{id}/image"},
 	{"post", "/api/admin/products/{id}/variants"},
 	{"patch", "/api/admin/products/{id}/variants/{variantID}"},
