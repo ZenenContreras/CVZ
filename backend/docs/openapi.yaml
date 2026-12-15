@@ -238,12 +238,12 @@ paths:
                 active: true
                 code: T1
                 variant_label: Color
-                image: /imagenes/10.jpg
+                image: /imagenes/10.webp
                 min_qty: 6
                 variants:
                   - id: 1
                     name: Rojo
-                    image: /imagenes/v1.jpg
+                    image: /imagenes/v1.webp
                     available: true
                   - id: 2
                     name: Azul
@@ -324,7 +324,8 @@ paths:
       operationId: getImage
       summary: Servir una imagen
       description: |
-        Nombre permitido: `{id}.jpg|png|webp` (producto) o `v{id}.jpg|png|webp` (variación).
+        Nombre permitido: `{id}`, `v{id}` o `c{id}` con extensión jpg, png o webp.
+        Las fotos nuevas se guardan en webp. jpg y png viejos se siguen sirviendo.
         Cache `public, max-age=86400`. Content-Type según el archivo.
       parameters:
         - name: name
@@ -332,8 +333,8 @@ paths:
           required: true
           schema:
             type: string
-            pattern: '^v?[1-9][0-9]*\.(jpg|png|webp)$'
-          example: 10.jpg
+            pattern: '^[cv]?[1-9][0-9]*\.(jpg|png|webp)$'
+          example: 10.webp
       responses:
         "200":
           description: Imagen
@@ -555,7 +556,7 @@ paths:
       summary: Subir imagen del producto
       description: |
         Multipart campo `image`. Solo JPEG, PNG o WebP. Máximo 2 MB.
-        Guarda como `/imagenes/{id}.{ext}` y actualiza el producto.
+        Recorta a cuadrado, baja a 1200 px si es más grande y guarda `/imagenes/{id}.webp`.
       security:
         - BearerAuth: []
       parameters:
@@ -583,7 +584,7 @@ paths:
                 properties:
                   image:
                     type: string
-                    example: /imagenes/10.jpg
+                    example: /imagenes/10.webp
         "400":
           description: Falta imagen o formato inválido
           content:
@@ -619,6 +620,7 @@ paths:
       summary: Crear variación
       description: |
         Multipart: `name` obligatorio; `image` opcional (JPEG/PNG/WebP ≤ 2 MB).
+        La foto, si viene, se guarda como `/imagenes/v{id}.webp`.
         Si la imagen falla después de crear la fila, se borra la variación.
         Nombre único por producto (sin importar mayúsculas), máx. 40 caracteres.
       security:
@@ -1015,7 +1017,7 @@ paths:
       tags: [Admin categorías]
       operationId: adminUploadCategoryImage
       summary: Subir foto de categoría raíz
-      description: JPEG, PNG o WebP, máximo 2 MB. Solo categorías raíz.
+      description: JPEG, PNG o WebP, máximo 2 MB. Solo categorías raíz. Se guarda como `/imagenes/c{id}.webp`.
       security:
         - BearerAuth: []
       parameters:
@@ -1299,7 +1301,7 @@ components:
           type: string
         image:
           type: string
-          description: `/imagenes/c{id}.ext` o vacía; solo tiene sentido en raíces
+          description: `/imagenes/c{id}.webp` o vacía; solo tiene sentido en raíces
         children:
           type: array
           items:
@@ -1343,7 +1345,7 @@ components:
           maxLength: 40
         image:
           type: string
-          description: Ruta pública (`/imagenes/v{id}.ext`) o cadena vacía
+          description: Ruta pública (`/imagenes/v{id}.webp`) o cadena vacía
         available:
           type: boolean
 
@@ -1411,7 +1413,7 @@ components:
           description: Etiqueta del grupo de variaciones (p. ej. Color)
         image:
           type: string
-          description: `/imagenes/{id}.ext` o vacía; en listados puede venir de una variación
+          description: `/imagenes/{id}.webp` o vacía; en listados puede venir de una variación
         min_qty:
           type: integer
           minimum: 1

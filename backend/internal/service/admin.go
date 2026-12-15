@@ -190,6 +190,7 @@ func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	s.removeImageStem(fmt.Sprintf("c%d", id))
 	s.dropCategories(ctx, old.ParentID)
 	return nil
 }
@@ -305,6 +306,7 @@ func (s *Admin) DeleteVariant(ctx context.Context, productID, variantID int64) e
 	if err := s.store.DeleteVariant(ctx, productID, variantID); err != nil {
 		return err
 	}
+	s.removeImageStem(fmt.Sprintf("v%d", variantID))
 	s.bumpProduct(ctx, productID)
 	return nil
 }
@@ -317,8 +319,16 @@ func (s *Admin) DeleteProduct(ctx context.Context, id int64) error {
 	if err != nil {
 		return err
 	}
+	variants, err := s.store.VariantsByProductID(ctx, id)
+	if err != nil {
+		return err
+	}
 	if err := s.store.DeleteProduct(ctx, id); err != nil {
 		return err
+	}
+	s.removeImageStem(fmt.Sprintf("%d", id))
+	for _, v := range variants {
+		s.removeImageStem(fmt.Sprintf("v%d", v.ID))
 	}
 	s.afterProduct(ctx, old, model.Product{})
 	return nil

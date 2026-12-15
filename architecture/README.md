@@ -23,6 +23,20 @@ flowchart LR
 
 `docker compose down` no borra `pgdata` ni `imagenes`. `docker compose down -v` sí.
 
+## Fotos
+
+Al subir, el API recorta al centro a cuadrado, baja a 1200×1200 si es más grande y guarda WebP (calidad 80) en el volumen `imagenes`, montado en `/data/imagenes`. Postgres solo guarda la ruta (`/imagenes/10.webp`, `v1.webp`, `c3.webp`). jpg y png viejos se siguen sirviendo hasta migrarlos:
+
+```
+docker compose run --rm --entrypoint /migrate-images api
+```
+
+Un dump de Postgres sin este volumen deja el catálogo sin fotos. Respaldo del volumen, junto al dump:
+
+```
+docker run --rm -v cvz_imagenes:/data -v "$PWD":/backup alpine tar czf /backup/imagenes.tgz /data
+```
+
 ## Componentes
 
 ```
@@ -75,7 +89,7 @@ Al agregar o cambiar una ruta HTTP, actualiza `docs/openapi.yaml` y la lista del
 
 `brands`: lista global, `slug` único. `products.brand_id` es opcional.
 
-`products`: al guardar, `category_id` tiene que ser una subcategoría. Filas viejas pueden seguir sin ella. Precio en pesos enteros, `price_6` / `price_12` opcionales (tramos), `min_qty` (≥ 1), `available` si hay o no, `active` para ocultar sin borrar, `code` (texto del almacén, único si no está vacío), `variant_label` e `image` (ruta `/imagenes/{id}.jpg`). El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías. `brand` filtra por slug de marca. `q` busca el código exacto y, si no, el nombre.
+`products`: al guardar, `category_id` tiene que ser una subcategoría. Filas viejas pueden seguir sin ella. Precio en pesos enteros, `price_6` / `price_12` opcionales (tramos), `min_qty` (≥ 1), `available` si hay o no, `active` para ocultar sin borrar, `code` (texto del almacén, único si no está vacío), `variant_label` e `image` (ruta `/imagenes/{id}.webp`). El listado por `slug` usa un `WITH RECURSIVE` e incluye las subcategorías. `brand` filtra por slug de marca. `q` busca el código exacto y, si no, el nombre.
 
 `product_variants`: `product_id`, `name` (único por producto sin importar mayúsculas), `image` opcional, `available`. Si hay variantes, la foto del listado puede salir de la primera con imagen.
 

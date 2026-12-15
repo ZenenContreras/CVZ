@@ -52,7 +52,7 @@ async function HomeBody({
               <Link href={`/c/${category.slug}`} className="block">
                 {category.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-                  <img src={category.image} alt="" className="aspect-square w-full object-cover" />
+                  <img src={category.image} alt="" loading="lazy" className="aspect-square w-full object-cover" />
                 ) : (
                   <span className="block aspect-square w-full bg-line" aria-hidden="true" />
                 )}

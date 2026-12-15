@@ -607,6 +607,48 @@ func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Pr
 	return out, rows.Err()
 }
 
+type StoredImage struct {
+	Kind string
+	ID   int64
+	Path string
+}
+
+func (r *Catalog) StoredImages(ctx context.Context) ([]StoredImage, error) {
+	queries := []struct {
+		kind string
+		sql  string
+	}{
+		{"product", `SELECT id, image FROM products WHERE image <> ''`},
+		{"variant", `SELECT id, image FROM product_variants WHERE image <> ''`},
+		{"category", `SELECT id, image FROM categories WHERE image <> ''`},
+	}
+	var out []StoredImage
+	for _, q := range queries {
+		rows, err := r.pool.Query(ctx, q.sql)
+		if err != nil {
+			return nil, err
+		}
+		for rows.Next() {
+			var row StoredImage
+			row.Kind = q.kind
+			if err := rows.Scan(&row.ID, &row.Path); err != nil {
+				rows.Close()
+				return nil, err
+			}
+			out = append(out, row)
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		rows.Close()
+	}
+	if out == nil {
+		out = []StoredImage{}
+	}
+	return out, nil
+}
+
 func (r *Catalog) SetVariantImage(ctx context.Context, variantID int64, path string) error {
 	tag, err := r.pool.Exec(ctx, `UPDATE product_variants SET image = $2 WHERE id = $1`, variantID, path)
 	if err != nil {

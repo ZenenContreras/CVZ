@@ -1,6 +1,16 @@
 package service
 
-import "testing"
+import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	xwebp "golang.org/x/image/webp"
+)
 
 func TestImageExt(t *testing.T) {
 	if imageExt([]byte{0xFF, 0xD8, 0xFF, 0x00}) != "jpg" {
@@ -16,6 +26,45 @@ func TestImageExt(t *testing.T) {
 	}
 	if imageExt([]byte("GIF89a")) != "" {
 		t.Fatal("gif should be rejected")
+	}
+}
+
+func TestNormalizeImageSquareWebP(t *testing.T) {
+	src := image.NewNRGBA(image.Rect(0, 0, 8, 4))
+	src.Set(0, 0, color.RGBA{R: 255, A: 255})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, src); err != nil {
+		t.Fatal(err)
+	}
+	out, ready, err := NormalizeImage(buf.Bytes())
+	if err != nil || ready {
+		t.Fatal(err, ready)
+	}
+	if imageExt(out) != "webp" {
+		t.Fatal(imageExt(out))
+	}
+	img, err := xwebp.Decode(bytes.NewReader(out))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	if b.Dx() != b.Dy() || b.Dx() != 4 {
+		t.Fatalf("%v", b)
+	}
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "10.jpg"), []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	public, final, err := (&Admin{images: dir}).writeImageFile("10", bytes.NewReader(buf.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if public != "/imagenes/10.webp" || final != filepath.Join(dir, "10.webp") {
+		t.Fatalf("%s %s", public, final)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "10.jpg")); !os.IsNotExist(err) {
+		t.Fatal("jpg")
 	}
 }
 

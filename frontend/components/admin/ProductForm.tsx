@@ -114,7 +114,7 @@ export function ProductForm({
           <div className="max-lg:order-6">
             <OptionalPriceField label="Precio desde 12 unidades" name="price_12" defaultValue={product?.price_12} />
           </div>
-          <div className="max-lg:order-[13]">
+          <div className="max-lg:order-13">
             <span className="text-sm">Foto</span>
             <p className="mt-1 text-sm text-stone-600">Opcional.</p>
             <div className="mt-2 flex flex-col items-start gap-2">
@@ -158,7 +158,7 @@ export function ProductForm({
             </div>
           </div>
           {product ? (
-            <p className="max-lg:order-[14] text-sm text-stone-600">Dirección: /p/{product.slug}</p>
+            <p className="max-lg:order-14 text-sm text-stone-600">Dirección: /p/{product.slug}</p>
           ) : null}
         </div>
         <div className="contents lg:flex lg:flex-col lg:gap-4">
@@ -251,7 +251,7 @@ export function ProductForm({
             <span className="mt-1 block text-sm text-stone-600">Si aparece en la tienda. Si no, solo se ve en el admin.</span>
           </label>
           {product ? (
-            <div className="max-lg:order-[15] space-y-2">
+            <div className="max-lg:order-15 space-y-2">
               <CountedField
                 label="Etiqueta de las opciones"
                 name="variant_label"
@@ -264,7 +264,7 @@ export function ProductForm({
             </div>
           ) : null}
         </div>
-        <div className="flex max-lg:order-[16] flex-col gap-4 lg:col-span-2">
+        <div className="flex max-lg:order-16 flex-col gap-4 lg:col-span-2">
           {state.error ? (
             <p role="alert" className="text-sm text-red-800">
               {state.error}

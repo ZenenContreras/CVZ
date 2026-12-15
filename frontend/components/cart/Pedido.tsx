@@ -224,7 +224,7 @@ export function Pedido() {
       ) : (
         <div className="mt-6 space-y-4">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="block min-w-[12rem] flex-1">
+            <label className="block min-w-48 flex-1">
               <span className="text-sm">Ciudad</span>
               <select
                 value="Valledupar"

@@ -3,9 +3,11 @@ module github.com/ZenenContreras/CVZ/backend
 go 1.22.2
 
 require (
+	github.com/chai2010/webp v1.4.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/redis/go-redis/v9 v9.7.3
 	github.com/swaggest/swgui v1.8.9
+	golang.org/x/image v0.23.0
 )
 
 require (
