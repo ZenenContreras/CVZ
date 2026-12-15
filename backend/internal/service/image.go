@@ -60,6 +60,40 @@ func (s *Admin) SaveVariantImage(ctx context.Context, productID, variantID int64
 	return public, nil
 }
 
+func (s *Admin) ClearProductImage(ctx context.Context, id int64) error {
+	if id < 1 {
+		return model.ErrNotFound
+	}
+	if err := s.store.SetProductImage(ctx, id, ""); err != nil {
+		return err
+	}
+	s.removeImageStem(fmt.Sprintf("%d", id))
+	return nil
+}
+
+func (s *Admin) ClearVariantImage(ctx context.Context, productID, variantID int64) error {
+	if productID < 1 || variantID < 1 {
+		return model.ErrNotFound
+	}
+	if _, err := s.store.VariantByID(ctx, productID, variantID); err != nil {
+		return err
+	}
+	if err := s.store.SetVariantImage(ctx, variantID, ""); err != nil {
+		return err
+	}
+	s.removeImageStem(fmt.Sprintf("v%d", variantID))
+	return nil
+}
+
+func (s *Admin) removeImageStem(stem string) {
+	if s.images == "" {
+		return
+	}
+	for _, ext := range []string{"jpg", "png", "webp"} {
+		os.Remove(filepath.Join(s.images, stem+"."+ext))
+	}
+}
+
 func (s *Admin) writeImageFile(stem string, r io.Reader) (public, final string, err error) {
 	if s.images == "" {
 		return "", "", &model.StatusError{Status: 500, Msg: "Error interno."}

@@ -114,15 +114,25 @@ func (h *Admin) updateProduct(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	var body model.Product
+	var body struct {
+		model.Product
+		ClearImage bool `json:"clear_image"`
+	}
 	if !decode(w, r, &body) {
 		return
 	}
 	body.ID = id
-	product, err := h.svc.UpdateProduct(r.Context(), body)
+	product, err := h.svc.UpdateProduct(r.Context(), body.Product)
 	if err != nil {
 		fail(w, r, err)
 		return
+	}
+	if body.ClearImage {
+		if err := h.svc.ClearProductImage(r.Context(), id); err != nil {
+			fail(w, r, err)
+			return
+		}
+		product.Image = ""
 	}
 	writeJSON(w, http.StatusOK, product)
 }
@@ -328,8 +338,9 @@ func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name      string `json:"name"`
-		Available bool   `json:"available"`
+		Name       string `json:"name"`
+		Available  bool   `json:"available"`
+		ClearImage bool   `json:"clear_image"`
 	}
 	if !decode(w, r, &body) {
 		return
@@ -338,6 +349,13 @@ func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		fail(w, r, err)
 		return
+	}
+	if body.ClearImage {
+		if err := h.svc.ClearVariantImage(r.Context(), id, variantID); err != nil {
+			fail(w, r, err)
+			return
+		}
+		variant.Image = ""
 	}
 	writeJSON(w, http.StatusOK, variant)
 }

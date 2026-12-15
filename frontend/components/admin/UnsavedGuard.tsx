@@ -37,10 +37,10 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
     const touch = (event: Event) => {
       const form = controlForm(event.target);
       if (!form || !node.contains(form)) return;
-      // After React updates controlled / hidden fields.
-      queueMicrotask(() => {
+      // After React commits controlled / hidden fields (PriceField).
+      setTimeout(() => {
         if (node.contains(form)) syncForm(form);
-      });
+      }, 0);
     };
 
     const onFocusIn = (event: Event) => {
@@ -72,9 +72,13 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
     };
 
     const watchForms = () => {
+      for (const form of [...dirtyForms.current]) {
+        if (!form.isConnected || !node.contains(form)) dirtyForms.current.delete(form);
+      }
       for (const form of node.querySelectorAll("form")) {
         ensureBaseline(form);
       }
+      setDirty(dirtyForms.current.size > 0);
     };
     watchForms();
     const mo = new MutationObserver(watchForms);
@@ -180,11 +184,11 @@ export function DirtySubmit({
     setDirty(false);
 
     const check = () => {
-      // After React updates controlled / hidden fields.
-      queueMicrotask(() => {
+      // After React commits controlled / hidden fields (PriceField).
+      setTimeout(() => {
         if (ref.current?.form !== form) return;
         setDirty(formSignature(form) !== baseline.current);
-      });
+      }, 0);
     };
 
     const onSaved = () => {

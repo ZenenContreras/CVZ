@@ -428,7 +428,9 @@ paths:
       tags: [Admin productos]
       operationId: adminUpdateProduct
       summary: Actualizar producto
-      description: No cambia el `slug`. El `id` del path manda sobre el del cuerpo.
+      description: |
+        No cambia el `slug`. El `id` del path manda sobre el del cuerpo.
+        Con `clear_image: true` deja la foto vacía y borra el archivo en disco.
       security:
         - BearerAuth: []
       parameters:
@@ -624,7 +626,9 @@ paths:
       tags: [Admin variaciones]
       operationId: adminUpdateVariant
       summary: Actualizar variación
-      description: JSON con `name` y `available`. No cambia la imagen (se fija al crear).
+      description: |
+        JSON con `name` y `available`. Con `clear_image: true` quita la foto.
+        No se puede subir otra imagen aquí (solo al crear).
       security:
         - BearerAuth: []
       parameters:
@@ -644,6 +648,10 @@ paths:
                   example: Rojo intenso
                 available:
                   type: boolean
+                  example: true
+                clear_image:
+                  type: boolean
+                  description: Si es true, deja la foto vacía y borra el archivo
                   example: true
       responses:
         "200":
@@ -1403,6 +1411,9 @@ components:
         min_qty:
           type: integer
           minimum: 1
+        clear_image:
+          type: boolean
+          description: Solo en PATCH. Si es true, deja la foto vacía y borra el archivo
 
     ProductPage:
       type: object

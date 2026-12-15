@@ -72,7 +72,9 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   if (!subcategoryID) {
     return { error: "Asignale una subcategoría al producto." };
   }
-  const body = {
+  const file = formData.get("image");
+  const hasFile = file instanceof File && file.size > 0;
+  const body: Record<string, unknown> = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
     price,
@@ -86,11 +88,13 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     code: String(formData.get("code") ?? ""),
     variant_label: String(formData.get("variant_label") ?? ""),
   };
+  if (id > 0 && checked(formData, "clear_image") && !hasFile) {
+    body.clear_image = true;
+  }
   const path = id > 0 ? `/api/admin/products/${id}` : "/api/admin/products";
   const res = await adminSend(path, id > 0 ? "PATCH" : "POST", body);
   if (!res.ok) return { error: res.error };
   const saved = res.data as { id: number };
-  const file = formData.get("image");
   if (file instanceof File && file.size > 0) {
     const upload = new FormData();
     upload.set("image", file);
@@ -128,10 +132,17 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   if (!productID || !variantID || !name) {
     return { error: "Escribe el nombre de la variación." };
   }
+  const body: Record<string, unknown> = {
+    name,
+    available: formData.get("available") === "1",
+  };
+  if (checked(formData, "clear_image")) {
+    body.clear_image = true;
+  }
   const res = await adminSend(
     `/api/admin/products/${encodeURIComponent(productID)}/variants/${encodeURIComponent(variantID)}`,
     "PATCH",
-    { name, available: formData.get("available") === "1" },
+    body,
   );
   if (!res.ok) return { error: res.error };
   revalidatePath(`/admin/productos/${productID}`);

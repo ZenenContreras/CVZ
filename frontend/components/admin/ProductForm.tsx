@@ -22,11 +22,13 @@ export function ProductForm({
   product,
   categories,
   brands,
+  guard = true,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   product?: Product;
   categories: Category[];
   brands: Brand[];
+  guard?: boolean;
 }) {
   const { push } = useToast();
   const [state, dispatch, pending] = useActionState(action, { error: "" });
@@ -39,6 +41,7 @@ export function ProductForm({
   const [preview, setPreview] = useState(product?.image ?? "");
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const clearRef = useRef<HTMLInputElement>(null);
   const root = categories.find((category) => category.id === rootID);
   const subs = root?.children ?? [];
 
@@ -68,8 +71,16 @@ export function ProductForm({
     });
   }
 
-  return (
-    <UnsavedGuard>
+  function clearPhoto() {
+    setPreview("");
+    if (fileRef.current) fileRef.current.value = "";
+    if (clearRef.current) {
+      clearRef.current.value = product?.image ? "1" : "0";
+      clearRef.current.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  const form = (
       <form
         ref={formRef}
         key={formKey}
@@ -77,6 +88,7 @@ export function ProductForm({
         className="flex max-w-xl flex-col gap-4 lg:grid lg:max-w-none lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-4"
       >
         <input type="hidden" name="id" value={product?.id ?? ""} />
+        <input ref={clearRef} type="hidden" name="clear_image" defaultValue="0" />
         <div className="contents lg:flex lg:flex-col lg:gap-4">
           <div className="max-lg:order-1">
             <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
@@ -106,8 +118,18 @@ export function ProductForm({
             <span className="text-sm">Foto</span>
             <p className="mt-1 text-sm text-stone-600">Opcional.</p>
             {preview ? (
-              // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-              <img src={preview} alt="" className="mt-2 size-24 object-cover" />
+              <div className="relative mt-2 inline-block">
+                {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+                <img src={preview} alt="" className="size-24 object-cover" />
+                <button
+                  type="button"
+                  className="absolute left-0 top-0 flex size-6 items-center justify-center bg-black/70 text-sm leading-none text-white"
+                  aria-label="Quitar foto"
+                  onClick={clearPhoto}
+                >
+                  ×
+                </button>
+              </div>
             ) : null}
             <input
               ref={fileRef}
@@ -118,6 +140,10 @@ export function ProductForm({
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
+                if (clearRef.current) {
+                  clearRef.current.value = "0";
+                  clearRef.current.dispatchEvent(new Event("input", { bubbles: true }));
+                }
                 setPreview(URL.createObjectURL(file));
               }}
             />
@@ -245,8 +271,9 @@ export function ProductForm({
           <DirtySubmit label="Guardar" pending={pending} disabled={subID === ""} />
         </div>
       </form>
-    </UnsavedGuard>
   );
+
+  return guard ? <UnsavedGuard>{form}</UnsavedGuard> : form;
 }
 
 function placement(categories: Category[], categoryID: number | null) {
