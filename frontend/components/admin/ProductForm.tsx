@@ -12,7 +12,7 @@ import {
 import { CountedField } from "@/components/admin/CountedField";
 import { OptionalPriceField } from "@/components/admin/OptionalPriceField";
 import { PriceField } from "@/components/admin/PriceField";
-import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
+import { DirtySubmit, UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
 import type { Brand, Category, Product } from "@/lib/api";
@@ -218,13 +218,7 @@ export function ProductForm({
             {state.error}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={pending || subID === ""}
-          className="rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60"
-        >
-          {pending ? "Guardando…" : "Guardar"}
-        </button>
+        <DirtySubmit label="Guardar" pending={pending} disabled={subID === ""} />
       </form>
     </UnsavedGuard>
   );

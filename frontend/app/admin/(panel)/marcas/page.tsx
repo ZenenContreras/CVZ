@@ -51,7 +51,7 @@ async function BrandList({
     <ul className="divide-y divide-stone-200 border border-stone-200 bg-white">
       {brands.map((brand) => (
         <li key={brand.id} className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
-          <ActionForm action={updateBrand} className="flex flex-wrap items-end gap-3">
+          <ActionForm action={updateBrand} className="flex min-w-0 items-end gap-2">
             <input type="hidden" name="id" value={brand.id} />
             <div className="w-full min-w-0 max-w-72">
               <CountedField
@@ -62,7 +62,11 @@ async function BrandList({
                 defaultValue={brand.name}
               />
             </div>
-            <SubmitWhenDirty label="Guardar" nameBaseline={brand.name} />
+            <SubmitWhenDirty
+              label="Guardar"
+              nameBaseline={brand.name}
+              className="h-10 shrink-0 rounded bg-stone-900 px-3 text-sm text-white disabled:opacity-60"
+            />
           </ActionForm>
           {eliminar === String(brand.id) ? (
             <ActionForm action={deleteBrand} className="flex items-center gap-3 pb-1 text-sm">

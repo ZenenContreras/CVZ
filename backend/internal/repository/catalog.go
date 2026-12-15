@@ -422,7 +422,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 	where := `
 		WHERE CASE $1
 			WHEN 'none' THEN category_id IS NULL
-			WHEN 'one' THEN category_id = $2
+			WHEN 'one' THEN category_id = $2 OR category_id IN (SELECT id FROM categories WHERE parent_id = $2)
 			ELSE true
 		END
 		AND ($3 = '' OR lower(code) = lower($3) OR code ILIKE $4 ESCAPE '\' OR name ILIKE $4 ESCAPE '\')

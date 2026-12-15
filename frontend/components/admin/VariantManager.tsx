@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { DirtySubmit } from "@/components/admin/UnsavedGuard";
 import { createVariant, deleteVariant, updateVariant } from "@/lib/admin";
 import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
@@ -23,6 +24,7 @@ export function VariantManager({
   const [preview, setPreview] = useState("");
   const [createKey, setCreateKey] = useState(0);
   const fileRef = useRef<HTMLInputElement>(null);
+  const lastUpdateForm = useRef<HTMLFormElement | null>(null);
 
   useEffect(() => {
     if (seenCreate.current === createState) return;
@@ -41,7 +43,10 @@ export function VariantManager({
     if (seenUpdate.current === updateState) return;
     seenUpdate.current = updateState;
     if (updateState.error) push(updateState.error, "error");
-    if (updateState.notice) push(updateState.notice);
+    if (updateState.notice) {
+      push(updateState.notice);
+      lastUpdateForm.current?.dispatchEvent(new Event("cvz-saved", { bubbles: true }));
+    }
   }, [updateState, push]);
 
   useEffect(() => {
@@ -50,6 +55,10 @@ export function VariantManager({
     if (deleteState.error) push(deleteState.error, "error");
     if (deleteState.notice) push(deleteState.notice);
   }, [deleteState, push]);
+
+  function rememberUpdate(event: FormEvent<HTMLFormElement>) {
+    lastUpdateForm.current = event.currentTarget;
+  }
 
   return (
     <div className="mt-10 max-w-xl space-y-4 border-t border-stone-200 pt-8">
@@ -72,7 +81,11 @@ export function VariantManager({
                     Sin foto
                   </span>
                 )}
-                <form action={updateAction} className="flex min-w-0 flex-1 flex-wrap items-end gap-3">
+                <form
+                  action={updateAction}
+                  onSubmit={rememberUpdate}
+                  className="flex min-w-0 flex-1 flex-wrap items-end gap-3"
+                >
                   <input type="hidden" name="product_id" value={productID} />
                   <input type="hidden" name="variant_id" value={variant.id} />
                   <label className="block min-w-[10rem] flex-1">
@@ -89,13 +102,11 @@ export function VariantManager({
                     <input type="checkbox" name="available" value="1" defaultChecked={variant.available} />
                     Disponible
                   </label>
-                  <button
-                    type="submit"
-                    disabled={updating}
+                  <DirtySubmit
+                    label="Guardar"
+                    pending={updating}
                     className="h-10 rounded border border-stone-300 px-4 text-sm disabled:opacity-60"
-                  >
-                    Guardar
-                  </button>
+                  />
                 </form>
                 <form action={deleteAction} className="pt-6">
                   <input type="hidden" name="product_id" value={productID} />
@@ -168,13 +179,11 @@ export function VariantManager({
             {createState.error}
           </p>
         ) : null}
-        <button
-          type="submit"
-          disabled={creating}
+        <DirtySubmit
+          label="Agregar variación"
+          pending={creating}
           className="rounded bg-stone-900 px-4 py-2 text-sm text-white disabled:opacity-60"
-        >
-          {creating ? "Guardando…" : "Agregar variación"}
-        </button>
+        />
       </form>
     </div>
   );

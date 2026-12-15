@@ -98,14 +98,16 @@ async function SubcategoryList({
         <li key={category.id} className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
           <ActionForm action={updateSubcategory} className="flex flex-wrap items-end gap-3">
             <input type="hidden" name="id" value={category.id} />
-            <div className="w-full min-w-0 max-w-72">
-              <CountedField
-                label={`Nombre de ${category.name}`}
-                name="name"
-                max={120}
-                required
-                defaultValue={category.name}
-              />
+            <div className="flex min-w-0 items-end gap-2">
+              <div className="w-full min-w-0 max-w-72">
+                <CountedField
+                  label={`Nombre de ${category.name}`}
+                  name="name"
+                  max={120}
+                  required
+                  defaultValue={category.name}
+                />
+              </div>
             </div>
             <label className="block">
               <span className="text-sm">Categoría</span>
@@ -123,10 +125,11 @@ async function SubcategoryList({
               </select>
             </label>
             <SubmitWhenDirty
-              label="Guardar"
-              nameBaseline={category.name}
-              select={{ name: "parent_id", baseline: String(category.parent_id) }}
-            />
+                label="Guardar"
+                nameBaseline={category.name}
+                select={{ name: "parent_id", baseline: String(category.parent_id) }}
+                className="h-10 shrink-0 rounded bg-stone-900 px-3 text-sm text-white disabled:opacity-60"
+              />
           </ActionForm>
           {eliminar === String(category.id) ? (
             <ActionForm action={deleteSubcategory} className="flex items-center gap-3 pb-1 text-sm">

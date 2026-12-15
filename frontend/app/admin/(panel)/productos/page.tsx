@@ -36,6 +36,7 @@ function FiltersSkeleton() {
   return (
     <div className="mb-6 flex flex-wrap items-end gap-3" aria-busy="true" aria-hidden="true">
       <div className="h-16 w-40 bg-stone-200" />
+      <div className="h-16 w-40 bg-stone-200" />
       <div className="h-16 min-w-56 flex-1 bg-stone-200" />
       <div className="h-10 w-20 bg-stone-200" />
     </div>
@@ -51,8 +52,7 @@ async function ProductFiltersLoader({
   const categoria = typeof query.categoria === "string" ? query.categoria : "";
   const q = textFrom(query.q);
   const categories = await getCategories();
-  const flat = flatCategories(categories);
-  return <ProductFilters categories={flat} categoria={categoria} q={q} />;
+  return <ProductFilters categories={categories} categoria={categoria} q={q} />;
 }
 
 async function ProductList({

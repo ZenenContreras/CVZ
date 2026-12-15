@@ -298,14 +298,14 @@ paths:
       summary: Listar productos (incluye inactivos)
       description: |
         No trae `variants` en cada ítem. Filtro `categoria`: `todas` (default), `sin`
-        (sin categoría) o el id numérico de una categoría.
+        (sin categoría) o el id numérico de una categoría (incluye sus subcategorías).
       security:
         - BearerAuth: []
       parameters:
         - name: categoria
           in: query
           required: false
-          description: "`todas` | `sin` | id de categoría"
+          description: "`todas` | `sin` | id de categoría (incluye subcategorías)"
           schema:
             type: string
           examples:

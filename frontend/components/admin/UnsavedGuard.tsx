@@ -158,7 +158,61 @@ export function UnsavedGuard({ children }: { children: ReactNode }) {
   );
 }
 
-function formSignature(form: HTMLFormElement) {
+export function DirtySubmit({
+  label,
+  pending = false,
+  disabled = false,
+  className = "rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60",
+}: {
+  label: string;
+  pending?: boolean;
+  disabled?: boolean;
+  className?: string;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const baseline = useRef("");
+  const [dirty, setDirty] = useState(false);
+
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    baseline.current = formSignature(form);
+    setDirty(false);
+
+    const check = () => {
+      // After React updates controlled / hidden fields.
+      queueMicrotask(() => {
+        if (ref.current?.form !== form) return;
+        setDirty(formSignature(form) !== baseline.current);
+      });
+    };
+
+    const onSaved = () => {
+      baseline.current = formSignature(form);
+      setDirty(false);
+    };
+
+    form.addEventListener("input", check);
+    form.addEventListener("change", check);
+    form.addEventListener("cvz-saved", onSaved);
+    return () => {
+      form.removeEventListener("input", check);
+      form.removeEventListener("change", check);
+      form.removeEventListener("cvz-saved", onSaved);
+    };
+  }, []);
+
+  return (
+    <span className="inline-flex flex-wrap items-center gap-3">
+      <button ref={ref} type="submit" disabled={pending || disabled || !dirty} className={className}>
+        {pending ? "Guardando…" : label}
+      </button>
+      {!dirty && !pending ? <span className="text-sm text-stone-500">Haz un cambio para guardar</span> : null}
+    </span>
+  );
+}
+
+export function formSignature(form: HTMLFormElement) {
   const parts: string[] = [];
   for (const el of Array.from(form.elements)) {
     if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)) {

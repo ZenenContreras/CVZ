@@ -1,10 +1,12 @@
 export function AdminListSkeleton() {
   return (
-    <div className="space-y-3 border border-stone-200 bg-white p-4" aria-busy="true" aria-hidden="true">
-      <div className="h-5 w-3/4 bg-stone-200" />
-      <div className="h-5 w-1/2 bg-stone-200" />
-      <div className="h-5 w-2/3 bg-stone-200" />
-      <div className="h-5 w-1/3 bg-stone-200" />
+    <div className="divide-y divide-stone-200 border border-stone-200 bg-white" aria-busy="true" aria-hidden="true">
+      {[0, 1, 2, 3].map((row) => (
+        <div key={row} className="flex items-end gap-2 px-4 py-3">
+          <div className="h-16 w-full max-w-72 bg-stone-200" />
+          <div className="h-10 w-16 shrink-0 bg-stone-200" />
+        </div>
+      ))}
     </div>
   );
 }
