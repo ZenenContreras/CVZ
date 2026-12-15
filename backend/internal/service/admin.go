@@ -400,6 +400,9 @@ func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Produ
 	}
 	found := false
 	var parent *int64
+	var name string
+	childCount := 0
+	already := false
 	if in.CategoryID != nil && *in.CategoryID > 0 {
 		cat, lookupErr := s.store.CategoryByID(ctx, *in.CategoryID)
 		if lookupErr != nil && !errors.Is(lookupErr, model.ErrNotFound) {
@@ -408,9 +411,24 @@ func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Produ
 		if lookupErr == nil {
 			found = true
 			parent = cat.ParentID
+			name = cat.Name
 		}
 	}
-	in.CategoryID, err = requireSubcategory(in.CategoryID, parent, found)
+	if found && parent == nil {
+		kids, lookupErr := s.store.ChildCategories(ctx, *in.CategoryID)
+		if lookupErr != nil {
+			return model.Product{}, lookupErr
+		}
+		childCount = len(kids)
+		if childCount == 0 && in.ID > 0 {
+			prev, lookupErr := s.store.ProductByID(ctx, in.ID)
+			if lookupErr != nil && !errors.Is(lookupErr, model.ErrNotFound) {
+				return model.Product{}, lookupErr
+			}
+			already = lookupErr == nil && prev.CategoryID != nil && *prev.CategoryID == *in.CategoryID
+		}
+	}
+	in.CategoryID, err = placeCategory(in.CategoryID, parent, found, childCount, already, name)
 	if err != nil {
 		return model.Product{}, err
 	}
@@ -426,9 +444,12 @@ func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Produ
 	return in, nil
 }
 
-func requireSubcategory(id, parentID *int64, found bool) (*int64, error) {
-	if !found || id == nil || *id < 1 || parentID == nil {
-		return nil, &model.StatusError{Status: 400, Msg: "Elige una subcategoría."}
+func placeCategory(id, parentID *int64, found bool, childCount int, already bool, name string) (*int64, error) {
+	if !found || id == nil || *id < 1 {
+		return nil, &model.StatusError{Status: 400, Msg: "Elige una categoría."}
+	}
+	if parentID == nil && childCount == 0 && !already {
+		return nil, &model.StatusError{Status: 400, Msg: "Crea una subcategoría en " + name + " antes de meter el producto."}
 	}
 	return id, nil
 }

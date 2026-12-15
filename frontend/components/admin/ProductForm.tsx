@@ -137,7 +137,6 @@ export function ProductForm({
           <span className="text-sm">Subcategoría</span>
           <select
             name="subcategory_id"
-            required
             value={subID}
             onChange={(event) => setSubID(event.target.value ? Number(event.target.value) : "")}
             disabled={!root || subs.length === 0}
@@ -150,9 +149,9 @@ export function ProductForm({
               </option>
             ))}
           </select>
-          {root && subs.length === 0 ? (
+          {root && subs.length === 0 && product?.category_id !== root.id ? (
             <span className="mt-1 block text-sm text-stone-600">
-              Esta categoría no tiene subcategorías. Créala antes de guardar.
+              Crea una subcategoría en {root.name} antes de meter el producto.
             </span>
           ) : null}
         </label>
@@ -218,7 +217,7 @@ export function ProductForm({
         ) : null}
         <button
           type="submit"
-          disabled={pending || rootID === "" || subID === ""}
+          disabled={pending}
           className="rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60"
         >
           {pending ? "Guardando…" : "Guardar"}

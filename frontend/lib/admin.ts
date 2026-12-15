@@ -66,8 +66,8 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   const subcategoryID = categoryID(formData, "subcategory_id");
   const rootID = categoryID(formData, "category_id");
-  if (!rootID || !subcategoryID) {
-    return { error: "Elige una categoría y una subcategoría." };
+  if (!subcategoryID && !rootID) {
+    return { error: "Elige una categoría." };
   }
   const body = {
     name: String(formData.get("name") ?? ""),
@@ -78,7 +78,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     min_qty: minQty,
     available: checked(formData, "available"),
     active: checked(formData, "active"),
-    category_id: subcategoryID,
+    category_id: subcategoryID ?? rootID,
     brand_id: categoryID(formData, "brand_id"),
     code: String(formData.get("code") ?? ""),
     variant_label: String(formData.get("variant_label") ?? ""),

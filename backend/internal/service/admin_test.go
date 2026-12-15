@@ -46,16 +46,20 @@ func TestBlockCategoryDelete(t *testing.T) {
 	}
 }
 
-func TestRequireSubcategoryAndBrand(t *testing.T) {
+func TestPlaceCategoryAndBrand(t *testing.T) {
 	id := int64(2)
 	parent := int64(1)
-	if _, err := requireSubcategory(nil, nil, false); err == nil {
-		t.Fatal("sin subcategoría debería fallar")
+	if _, err := placeCategory(nil, nil, false, 0, false, ""); err == nil {
+		t.Fatal("sin categoría debería fallar")
 	}
-	if _, err := requireSubcategory(&id, nil, true); err == nil {
-		t.Fatal("una categoría raíz no es subcategoría")
+	if _, err := placeCategory(&id, nil, true, 0, false, "Barbería"); err == nil {
+		t.Fatal("meter en una raíz sin hijas debería fallar")
 	}
-	got, err := requireSubcategory(&id, &parent, true)
+	got, err := placeCategory(&id, nil, true, 0, true, "Barbería")
+	if err != nil || got == nil || *got != id {
+		t.Fatalf("ya estaba: %v %v", got, err)
+	}
+	got, err = placeCategory(&id, &parent, true, 0, false, "Capilar")
 	if err != nil || got == nil || *got != id {
 		t.Fatalf("subcategoría: %v %v", got, err)
 	}
