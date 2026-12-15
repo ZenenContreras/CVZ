@@ -70,155 +70,180 @@ export function ProductForm({
 
   return (
     <UnsavedGuard>
-      <form ref={formRef} key={formKey} onSubmit={onSubmit} className="max-w-xl space-y-4">
+      <form
+        ref={formRef}
+        key={formKey}
+        onSubmit={onSubmit}
+        className="flex max-w-xl flex-col gap-4 lg:grid lg:max-w-none lg:grid-cols-2 lg:items-start lg:gap-x-8 lg:gap-y-4"
+      >
         <input type="hidden" name="id" value={product?.id ?? ""} />
-        <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
-        <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
-        <CountedField
-          label="Descripción"
-          name="description"
-          max={4000}
-          rows={4}
-          defaultValue={product?.description ?? ""}
-        />
-        <PriceField defaultValue={product?.price} />
-        <OptionalPriceField label="Precio desde 6 unidades" name="price_6" defaultValue={product?.price_6} />
-        <OptionalPriceField label="Precio desde 12 unidades" name="price_12" defaultValue={product?.price_12} />
-        <label className="block">
-          <span className="text-sm">Mínimo de compra</span>
-          <input
-            name="min_qty"
-            type="number"
-            min={1}
-            step={1}
-            required
-            defaultValue={product?.min_qty ?? 1}
-            className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm">Categoría</span>
-          <select
-            name="category_id"
-            required
-            value={rootID}
-            onChange={(event) => {
-              const next = event.target.value ? Number(event.target.value) : "";
-              setRootID(next === "" ? "" : next);
-              setSubID("");
-            }}
-            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
-          >
-            <option value="">Elige una</option>
-            {categories.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-sm">Marca</span>
-          <select
-            name="brand_id"
-            value={brandID}
-            onChange={(event) => setBrandID(event.target.value ? Number(event.target.value) : "")}
-            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
-          >
-            <option value="">Sin marca</option>
-            {brands.map((brand) => (
-              <option key={brand.id} value={brand.id}>
-                {brand.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block">
-          <span className="text-sm">Subcategoría</span>
-          <select
-            name="subcategory_id"
-            value={subID}
-            onChange={(event) => setSubID(event.target.value ? Number(event.target.value) : "")}
-            disabled={!root || subs.length === 0}
-            className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2 disabled:bg-stone-100"
-          >
-            <option value="">{subs.length === 0 ? "Sin subcategorías" : "Elige una"}</option>
-            {subs.map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-          {root && subs.length === 0 ? (
-            <span className="mt-1 block text-sm text-stone-600">
-              Crea una subcategoría en {root.name} antes de meter el producto.
-            </span>
-          ) : null}
-          {root && subs.length > 0 && subID === "" ? (
-            <span className="mt-1 block text-sm text-stone-600">Asignale una subcategoría al producto.</span>
-          ) : null}
-        </label>
-        <label className="block">
-          <span className="flex items-center gap-2">
-            <input type="checkbox" name="available" value="1" defaultChecked={product?.available ?? true} />
-            Disponible
-          </span>
-          <span className="mt-1 block text-sm text-stone-600">Si se puede pedir. Si no, el botón dice Agotado.</span>
-        </label>
-        <label className="block">
-          <span className="flex items-center gap-2">
-            <input type="checkbox" name="active" value="1" defaultChecked={product?.active ?? true} />
-            Visible en el catálogo
-          </span>
-          <span className="mt-1 block text-sm text-stone-600">Si aparece en la tienda. Si no, solo se ve en el admin.</span>
-        </label>
-        <div>
-          <span className="text-sm">Foto</span>
-          <p className="mt-1 text-sm text-stone-600">Opcional.</p>
-          {preview ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-            <img src={preview} alt="" className="mt-2 size-24 object-cover" />
-          ) : null}
-          <input
-            ref={fileRef}
-            name="image"
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="sr-only"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              setPreview(URL.createObjectURL(file));
-            }}
-          />
-          <button
-            type="button"
-            className="mt-2 rounded border border-stone-300 px-4 py-2 text-sm"
-            onClick={() => fileRef.current?.click()}
-          >
-            {preview ? "Cambiar imagen" : "Agregar imagen"}
-          </button>
-        </div>
-        {product ? <p className="text-sm text-stone-600">Dirección: /p/{product.slug}</p> : null}
-        {product ? (
-          <>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <div className="max-lg:order-1">
+            <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
+          </div>
+          <div className="max-lg:order-2">
+            <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
+          </div>
+          <div className="max-lg:order-3">
             <CountedField
-              label="Etiqueta de las opciones"
-              name="variant_label"
-              max={40}
-              defaultValue={product.variant_label ?? ""}
+              label="Descripción"
+              name="description"
+              max={4000}
+              rows={4}
+              defaultValue={product?.description ?? ""}
             />
-            <p className="-mt-2 text-sm text-stone-600">
-              Opcional. Ej.: Color, Talla, Sabor. Se usa en la ficha del producto.
+          </div>
+          <div className="max-lg:order-4">
+            <PriceField defaultValue={product?.price} />
+          </div>
+          <div className="max-lg:order-5">
+            <OptionalPriceField label="Precio desde 6 unidades" name="price_6" defaultValue={product?.price_6} />
+          </div>
+          <div className="max-lg:order-6">
+            <OptionalPriceField label="Precio desde 12 unidades" name="price_12" defaultValue={product?.price_12} />
+          </div>
+          <div className="max-lg:order-[13]">
+            <span className="text-sm">Foto</span>
+            <p className="mt-1 text-sm text-stone-600">Opcional.</p>
+            {preview ? (
+              // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
+              <img src={preview} alt="" className="mt-2 size-24 object-cover" />
+            ) : null}
+            <input
+              ref={fileRef}
+              name="image"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                setPreview(URL.createObjectURL(file));
+              }}
+            />
+            <button
+              type="button"
+              className="mt-2 rounded border border-stone-300 px-4 py-2 text-sm"
+              onClick={() => fileRef.current?.click()}
+            >
+              {preview ? "Cambiar imagen" : "Agregar imagen"}
+            </button>
+          </div>
+          {product ? (
+            <p className="max-lg:order-[14] text-sm text-stone-600">Dirección: /p/{product.slug}</p>
+          ) : null}
+        </div>
+        <div className="contents lg:flex lg:flex-col lg:gap-4">
+          <label className="block max-lg:order-7">
+            <span className="text-sm">Mínimo de compra</span>
+            <input
+              name="min_qty"
+              type="number"
+              min={1}
+              step={1}
+              required
+              defaultValue={product?.min_qty ?? 1}
+              className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
+            />
+          </label>
+          <label className="block max-lg:order-8">
+            <span className="text-sm">Categoría</span>
+            <select
+              name="category_id"
+              required
+              value={rootID}
+              onChange={(event) => {
+                const next = event.target.value ? Number(event.target.value) : "";
+                setRootID(next === "" ? "" : next);
+                setSubID("");
+              }}
+              className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
+            >
+              <option value="">Elige una</option>
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block max-lg:order-9">
+            <span className="text-sm">Marca</span>
+            <select
+              name="brand_id"
+              value={brandID}
+              onChange={(event) => setBrandID(event.target.value ? Number(event.target.value) : "")}
+              className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
+            >
+              <option value="">Sin marca</option>
+              {brands.map((brand) => (
+                <option key={brand.id} value={brand.id}>
+                  {brand.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block max-lg:order-10">
+            <span className="text-sm">Subcategoría</span>
+            <select
+              name="subcategory_id"
+              value={subID}
+              onChange={(event) => setSubID(event.target.value ? Number(event.target.value) : "")}
+              disabled={!root || subs.length === 0}
+              className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2 disabled:bg-stone-100"
+            >
+              <option value="">{subs.length === 0 ? "Sin subcategorías" : "Elige una"}</option>
+              {subs.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
+            </select>
+            {root && subs.length === 0 ? (
+              <span className="mt-1 block text-sm text-stone-600">
+                Crea una subcategoría en {root.name} antes de meter el producto.
+              </span>
+            ) : null}
+            {root && subs.length > 0 && subID === "" ? (
+              <span className="mt-1 block text-sm text-stone-600">Asignale una subcategoría al producto.</span>
+            ) : null}
+          </label>
+          <label className="block max-lg:order-11">
+            <span className="flex items-center gap-2">
+              <input type="checkbox" name="available" value="1" defaultChecked={product?.available ?? true} />
+              Disponible
+            </span>
+            <span className="mt-1 block text-sm text-stone-600">Si se puede pedir. Si no, el botón dice Agotado.</span>
+          </label>
+          <label className="block max-lg:order-12">
+            <span className="flex items-center gap-2">
+              <input type="checkbox" name="active" value="1" defaultChecked={product?.active ?? true} />
+              Visible en el catálogo
+            </span>
+            <span className="mt-1 block text-sm text-stone-600">Si aparece en la tienda. Si no, solo se ve en el admin.</span>
+          </label>
+          {product ? (
+            <div className="max-lg:order-[15] space-y-2">
+              <CountedField
+                label="Etiqueta de las opciones"
+                name="variant_label"
+                max={40}
+                defaultValue={product.variant_label ?? ""}
+              />
+              <p className="text-sm text-stone-600">
+                Opcional. Ej.: Color, Talla, Sabor. Se usa en la ficha del producto.
+              </p>
+            </div>
+          ) : null}
+        </div>
+        <div className="flex max-lg:order-[16] flex-col gap-4 lg:col-span-2">
+          {state.error ? (
+            <p role="alert" className="text-sm text-red-800">
+              {state.error}
             </p>
-          </>
-        ) : null}
-        {state.error ? (
-          <p role="alert" className="text-sm text-red-800">
-            {state.error}
-          </p>
-        ) : null}
-        <DirtySubmit label="Guardar" pending={pending} disabled={subID === ""} />
+          ) : null}
+          <DirtySubmit label="Guardar" pending={pending} disabled={subID === ""} />
+        </div>
       </form>
     </UnsavedGuard>
   );

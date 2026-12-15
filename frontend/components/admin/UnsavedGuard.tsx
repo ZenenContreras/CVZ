@@ -207,7 +207,12 @@ export function DirtySubmit({
       <button ref={ref} type="submit" disabled={pending || disabled || !dirty} className={className}>
         {pending ? "Guardando…" : label}
       </button>
-      {!dirty && !pending ? <span className="text-sm text-stone-500">Haz un cambio para guardar</span> : null}
+      <span
+        className={`text-sm text-stone-500 ${dirty || pending ? "invisible" : ""}`}
+        aria-hidden={dirty || pending}
+      >
+        Haz un cambio para guardar
+      </span>
     </span>
   );
 }
