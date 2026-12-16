@@ -18,6 +18,7 @@ export type CartLine = {
   code?: string;
   variant?: string;
   variant_id?: number;
+  available?: boolean;
 };
 
 type Addable = {
@@ -43,6 +44,7 @@ type Cart = {
   add: (product: Addable, qty?: number) => void;
   setQty: (id: number, qty: number, variantId?: number) => void;
   remove: (id: number, variantId?: number) => void;
+  replace: (lines: CartLine[]) => void;
 };
 
 const KEY = "cvz-cart";
@@ -57,6 +59,10 @@ export function useCart() {
   const cart = useContext(CartContext);
   if (!cart) throw new Error("useCart fuera del proveedor");
   return cart;
+}
+
+export function readCartLines() {
+  return parse(readStorage());
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -132,6 +138,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
           (line) => !(line.id === id && (line.variant_id ?? 0) === variantId),
         ),
       );
+    },
+    replace(next) {
+      write(next);
     },
   };
 

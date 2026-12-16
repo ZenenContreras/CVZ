@@ -60,6 +60,7 @@ export function Pedido() {
 
   const groups = referenceGroups(lines);
   const incompleteRefs = !referenceComplete(lines);
+  const unavailable = lines.some((line) => line.available === false);
   const deliveryIncomplete =
     mode === "delivery" &&
     (address.trim() === "" || neighborhood.trim() === "" || phone.trim() === "");
@@ -303,6 +304,12 @@ export function Pedido() {
         onClick={(event) => {
           event.preventDefault();
           if (sendingRef.current) return;
+          if (unavailable) {
+            const message = "Hay productos que ya no están disponibles.";
+            setError(message);
+            push(message, "error");
+            return;
+          }
           if (incompleteRefs || deliveryIncomplete) {
             const message = incompleteRefs
               ? "Completa el mínimo de cada referencia antes de pedir."
@@ -361,7 +368,8 @@ function LineRow({
 }) {
   const unit = unitPrice(line, groupQty);
   const discounted = unit < line.price;
-  const hint = showHint ? nextTierHint({ ...line, qty: groupQty }) : null;
+  const soldOut = line.available === false;
+  const hint = showHint && !soldOut ? nextTierHint({ ...line, qty: groupQty }) : null;
   const variantId = line.variant_id ?? 0;
   return (
     <li className="py-5">
@@ -392,6 +400,7 @@ function LineRow({
               </span>
             ) : null}
           </p>
+          {soldOut ? <p className="mt-1 text-sm text-sold">Agotado</p> : null}
           {showMin ? (
             <p className="mt-1 text-sm text-sold">
               Llevas {groupQty} de {line.min_qty}. Falta {(line.min_qty ?? 1) - groupQty} para el mínimo.

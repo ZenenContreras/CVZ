@@ -210,6 +210,78 @@ paths:
         "504":
           $ref: "#/components/responses/GatewayTimeout"
 
+  /api/products/ids:
+    get:
+      tags: [Catálogo]
+      operationId: listProductsByIDs
+      summary: Productos activos por id
+      description: |
+        Sin caché. Solo productos con `active = true`, con `variants` si las hay.
+        Un id ausente de la respuesta está borrado o inactivo.
+        `ids`: enteros mayores que 0, separados por coma, sin repetidos, tope 50.
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          description: Identificadores separados por coma
+          schema:
+            type: string
+          example: "10,12,15"
+      responses:
+        "200":
+          description: Productos encontrados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Product"
+              example:
+                items:
+                  - id: 10
+                    category_id: 2
+                    name: Tinte permanente
+                    slug: tinte-permanente
+                    description: Caja de 60 ml
+                    price: 8500
+                    price_6: 7500
+                    price_12: 7000
+                    available: true
+                    active: true
+                    code: T1
+                    variant_label: Color
+                    image: /imagenes/10.webp
+                    min_qty: 6
+                    variants:
+                      - id: 1
+                        name: Rojo
+                        image: /imagenes/v1.webp
+                        available: true
+        "400":
+          description: Lista de ids vacía, inválida o demasiado larga
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                vacio:
+                  value:
+                    error: Indica al menos un producto.
+                invalido:
+                  value:
+                    error: Los identificadores no son válidos.
+                tope:
+                  value:
+                    error: Demasiados productos.
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "504":
+          $ref: "#/components/responses/GatewayTimeout"
+
   /api/products/{slug}:
     get:
       tags: [Catálogo]

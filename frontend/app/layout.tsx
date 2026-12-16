@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Fraunces, Geist } from "next/font/google";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
+import { CartSync } from "@/components/cart/CartSync";
 import { ShopSearch } from "@/components/catalog/ShopSearch";
 import { Header } from "@/components/layout/Header";
 import { PersistentGoogleMap } from "@/components/PersistentGoogleMap";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body className="min-h-full bg-paper font-sans text-ink">
         <CartProvider>
           <ToastProvider>
+            <CartSync />
             <Header />
             <ShopSearch />
             <Suspense fallback={<main>{children}</main>}>

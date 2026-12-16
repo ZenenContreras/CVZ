@@ -15,6 +15,32 @@ export type OrderLine = {
   variant?: string;
   image?: string;
   min_qty?: number;
+  available?: boolean;
+};
+
+export type CartSyncLine = OrderLine & {
+  id: number;
+  slug: string;
+  variant_id?: number;
+};
+
+export type CartCatalogProduct = {
+  id: number;
+  name: string;
+  slug: string;
+  price: number;
+  price_6: number | null;
+  price_12: number | null;
+  available: boolean;
+  code: string;
+  image: string;
+  min_qty: number;
+  variants?: { id: number; name: string; image: string; available: boolean }[];
+};
+
+export type CartSyncResult = {
+  lines: CartSyncLine[];
+  removed: string[];
 };
 
 export type Delivery = {
@@ -134,6 +160,78 @@ export function nextTierHint(line: {
     return { more: 12 - line.qty, price: line.price_12 };
   }
   return null;
+}
+
+export function syncCartLines(
+  lines: CartSyncLine[],
+  requestedIds: number[],
+  products: CartCatalogProduct[],
+): CartSyncResult | null {
+  const asked = new Set(requestedIds);
+  const byID = new Map(products.map((product) => [product.id, product]));
+  const next: CartSyncLine[] = [];
+  const removed: string[] = [];
+  let changed = false;
+
+  for (const line of lines) {
+    if (!asked.has(line.id)) {
+      next.push(line);
+      continue;
+    }
+    const product = byID.get(line.id);
+    if (!product) {
+      removed.push(lineLabel(line));
+      changed = true;
+      continue;
+    }
+    const variantId = line.variant_id ?? 0;
+    let variantName = line.variant ?? "";
+    let image = product.image || "";
+    let available = product.available;
+    if (variantId) {
+      const variant = (product.variants ?? []).find((item) => item.id === variantId);
+      if (!variant) {
+        removed.push(lineLabel(line));
+        changed = true;
+        continue;
+      }
+      variantName = variant.name;
+      image = variant.image || product.image || "";
+      available = product.available && variant.available;
+    }
+    const min = product.min_qty > 0 ? product.min_qty : 1;
+    const patched: CartSyncLine = {
+      ...line,
+      name: product.name,
+      slug: product.slug,
+      price: product.price,
+      price_6: product.price_6,
+      price_12: product.price_12,
+      code: product.code || "",
+      image,
+      min_qty: min,
+      variant: variantName,
+      available,
+    };
+    if (
+      patched.name !== line.name ||
+      patched.slug !== line.slug ||
+      patched.price !== line.price ||
+      (patched.price_6 ?? null) !== (line.price_6 ?? null) ||
+      (patched.price_12 ?? null) !== (line.price_12 ?? null) ||
+      (patched.code ?? "") !== (line.code ?? "") ||
+      (patched.image ?? "") !== (line.image ?? "") ||
+      (patched.min_qty ?? 1) !== (line.min_qty ?? 1) ||
+      (patched.variant ?? "") !== (line.variant ?? "") ||
+      (patched.available ?? true) !== (line.available ?? true)
+    ) {
+      changed = true;
+    }
+    next.push(patched);
+  }
+
+  if (!changed) return null;
+  return { lines: next, removed };
 }
 
 export function referenceComplete(lines: OrderLine[]) {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState, type FormEvent } from "react";
+import { CountedField } from "@/components/admin/CountedField";
 import { DirtySubmit } from "@/components/admin/UnsavedGuard";
 import { createVariant, deleteVariant, updateVariant } from "@/lib/admin";
 import { useToast } from "@/components/Toast";
@@ -75,16 +76,7 @@ export function VariantManager({
         className="max-lg:order-2 space-y-4 rounded border border-stone-200 bg-white p-4"
       >
         <input type="hidden" name="product_id" value={productID} />
-        <label className="block">
-          <span className="text-sm">Variación</span>
-          <input
-            name="name"
-            maxLength={40}
-            required
-            className="mt-1 w-full rounded border border-stone-300 px-3 py-2"
-            placeholder="Rojo"
-          />
-        </label>
+        <CountedField label="Variación" name="name" max={40} required />
         <div className="space-y-2">
           <span className="text-sm">Foto</span>
           <div className="flex flex-col items-start gap-2">
@@ -182,16 +174,15 @@ export function VariantManager({
                           Sin foto
                         </span>
                       )}
-                      <label className="block min-w-[10rem] flex-1">
-                        <span className="text-sm">Nombre</span>
-                        <input
+                      <div className="min-w-[10rem] flex-1">
+                        <CountedField
+                          label="Nombre"
                           name="name"
-                          maxLength={40}
+                          max={40}
                           required
                           defaultValue={variant.name}
-                          className="mt-1 w-full rounded border border-stone-300 px-3 py-2 text-sm"
                         />
-                      </label>
+                      </div>
                       <label className="flex h-10 items-center gap-2 text-sm">
                         <input type="checkbox" name="available" value="1" defaultChecked={variant.available} />
                         Disponible

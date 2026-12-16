@@ -28,6 +28,7 @@ func (h *Catalog) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/categories", h.listCategories)
 	mux.HandleFunc("GET /api/categories/{slug}", h.getCategory)
 	mux.HandleFunc("GET /api/products", h.listProducts)
+	mux.HandleFunc("GET /api/products/ids", h.listProductsByIDs)
 	mux.HandleFunc("GET /api/products/{slug}", h.getProduct)
 }
 
@@ -82,6 +83,15 @@ func (h *Catalog) getProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, product)
+}
+
+func (h *Catalog) listProductsByIDs(w http.ResponseWriter, r *http.Request) {
+	items, err := h.svc.ProductsByIDs(r.Context(), r.URL.Query().Get("ids"))
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
 func Health(pool *pgxpool.Pool) http.HandlerFunc {

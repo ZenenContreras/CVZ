@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/cache"
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 )
+
+const maxCartProductIDs = 50
 
 type CatalogStore interface {
 	ListCategories(ctx context.Context) ([]model.Category, error)
@@ -19,6 +22,7 @@ type CatalogStore interface {
 	ListProducts(ctx context.Context, categorySlug, query, pattern, brandSlug string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
+	ProductsForOrder(ctx context.Context, ids []int64) ([]model.Product, error)
 }
 
 type Catalog struct {
@@ -156,6 +160,50 @@ func (s *Catalog) Product(ctx context.Context, slug string) (model.Product, erro
 		}
 		return product, nil
 	})
+}
+
+func (s *Catalog) ProductsByIDs(ctx context.Context, raw string) ([]model.Product, error) {
+	ids, err := ParseProductIDs(raw)
+	if err != nil {
+		return nil, err
+	}
+	items, err := s.store.ProductsForOrder(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	if items == nil {
+		items = []model.Product{}
+	}
+	return items, nil
+}
+
+// ParseProductIDs accepts "1,2,3". Duplicates are dropped. Empty, zero, junk or more than 50 → 400.
+func ParseProductIDs(raw string) ([]int64, error) {
+	parts := strings.Split(raw, ",")
+	seen := make(map[int64]struct{}, len(parts))
+	ids := make([]int64, 0, len(parts))
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		id, err := strconv.ParseInt(part, 10, 64)
+		if err != nil || id < 1 {
+			return nil, &model.StatusError{Status: 400, Msg: "Los identificadores no son válidos."}
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, &model.StatusError{Status: 400, Msg: "Indica al menos un producto."}
+	}
+	if len(ids) > maxCartProductIDs {
+		return nil, &model.StatusError{Status: 400, Msg: "Demasiados productos."}
+	}
+	return ids, nil
 }
 
 func normalizePage(page, pageSize int) (int, int) {
