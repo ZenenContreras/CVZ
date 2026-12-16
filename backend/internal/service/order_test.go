@@ -37,7 +37,9 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 	svc := NewOrder(store)
 	base := int64(1000)
 	_, err = svc.Build(context.Background(), OrderRequest{
-		Fulfillment: "pickup",
+		CustomerName: "Ana",
+		Payment:      "cash",
+		Fulfillment:  "pickup",
 		Lines: []OrderLine{
 			{ProductID: 1, Quantity: 4, Variant: "Rojo", ShownPrice: &base},
 			{ProductID: 1, Quantity: 2, Variant: "Azul", ShownPrice: &base},
@@ -56,7 +58,9 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 
 	okPrice := int64(800)
 	link, err := svc.Build(context.Background(), OrderRequest{
-		Fulfillment: "pickup",
+		CustomerName: "Ana",
+		Payment:      "cash",
+		Fulfillment:  "pickup",
 		Lines: []OrderLine{
 			{ProductID: 1, Quantity: 4, Variant: "Rojo", ShownPrice: &okPrice},
 			{ProductID: 1, Quantity: 2, Variant: "Azul", ShownPrice: &okPrice},
@@ -70,7 +74,9 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 	}
 
 	_, err = svc.Build(context.Background(), OrderRequest{
-		Fulfillment: "pickup",
+		CustomerName: "Ana",
+		Payment:      "cash",
+		Fulfillment:  "pickup",
 		Lines: []OrderLine{
 			{ProductID: 1, Quantity: 6, Variant: "Rojo", ShownPrice: &okPrice},
 			{ProductID: 1, Quantity: 6, Variant: "Azul", ShownPrice: &okPrice},
@@ -82,7 +88,9 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 
 	tier12 := int64(700)
 	link, err = svc.Build(context.Background(), OrderRequest{
-		Fulfillment: "pickup",
+		CustomerName: "Ana",
+		Payment:      "cash",
+		Fulfillment:  "pickup",
 		Lines: []OrderLine{
 			{ProductID: 1, Quantity: 3, Variant: "Rojo", ShownPrice: &tier12},
 			{ProductID: 1, Quantity: 3, Variant: "Rojo", ShownPrice: &tier12},
@@ -101,8 +109,10 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 	store.rows = []model.Product{live}
 	shown := int64(2000)
 	link, err = svc.Build(context.Background(), OrderRequest{
-		Fulfillment: "pickup",
-		Lines:       []OrderLine{{ProductID: 1, Quantity: 2, ShownPrice: &shown}},
+		CustomerName: "Ana",
+		Payment:      "cash",
+		Fulfillment:  "pickup",
+		Lines:        []OrderLine{{ProductID: 1, Quantity: 2, ShownPrice: &shown}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -113,6 +123,47 @@ func TestWhatsAppUsesDBTiersNotCache(t *testing.T) {
 	}
 	if !strings.Contains(msg, "4.000") {
 		t.Fatalf("total vivo %s", msg)
+	}
+}
+
+func TestTransferNeedsMillionAndInvoice(t *testing.T) {
+	store := &orderRows{rows: []model.Product{tint(500_000, nil, nil)}}
+	svc := NewOrder(store)
+	shown := int64(500_000)
+	_, err := svc.Build(context.Background(), OrderRequest{
+		CustomerName: "Ana",
+		Payment:      "transfer",
+		Fulfillment:  "pickup",
+		Lines:        []OrderLine{{ProductID: 1, Quantity: 2, ShownPrice: &shown}},
+	})
+	var status *model.StatusError
+	if !errors.As(err, &status) || status.Status != 400 {
+		t.Fatalf("bajo el millón: %v", err)
+	}
+	if !strings.Contains(status.Msg, "1.000.000") {
+		t.Fatalf("mensaje %s", status.Msg)
+	}
+
+	store.rows = []model.Product{tint(600_000, nil, nil)}
+	shown = 600_000
+	link, err := svc.Build(context.Background(), OrderRequest{
+		CustomerName: "Ana",
+		Payment:      "transfer",
+		Fulfillment:  "pickup",
+		Invoice: &OrderInvoice{
+			Name: "Ana Pérez", Cc: "123", Phone: "300", Email: "ana@cvz.co",
+			Address: "Calle 1", City: "Valledupar",
+		},
+		Lines: []OrderLine{{ProductID: 1, Quantity: 2, ShownPrice: &shown}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg := messageOf(t, link)
+	for _, want := range []string{"*PEDIDO*", "*Cliente*", "Ana", "*Pago*", "Transferencia", "*Facturación electrónica*", "ana@cvz.co", "*Entrega*", "Recoger en tienda", "*Productos*", "*Total:*"} {
+		if !strings.Contains(msg, want) {
+			t.Fatalf("falta %q en %s", want, msg)
+		}
 	}
 }
 

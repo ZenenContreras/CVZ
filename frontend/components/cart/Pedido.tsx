@@ -15,6 +15,7 @@ import {
   referenceComplete,
   referenceGroups,
   STORE,
+  TRANSFER_MIN_TOTAL,
   unitPrice,
 } from "@/lib/order";
 
@@ -22,6 +23,14 @@ export function Pedido() {
   const { lines, ready, setQty, remove } = useCart();
   const { push } = useToast();
   const [shown, setShown] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [payment, setPayment] = useState<"cash" | "transfer">("cash");
+  const [invoiceName, setInvoiceName] = useState("");
+  const [invoiceCc, setInvoiceCc] = useState("");
+  const [invoicePhone, setInvoicePhone] = useState("");
+  const [invoiceEmail, setInvoiceEmail] = useState("");
+  const [invoiceAddress, setInvoiceAddress] = useState("");
+  const [invoiceCity, setInvoiceCity] = useState("");
   const [mode, setMode] = useState<"pickup" | "delivery">("pickup");
   const [address, setAddress] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
@@ -61,9 +70,21 @@ export function Pedido() {
   const groups = referenceGroups(lines);
   const incompleteRefs = !referenceComplete(lines);
   const unavailable = lines.some((line) => line.available === false);
+  const total = orderTotal(lines);
+  const transferOk = total > TRANSFER_MIN_TOTAL;
+  const activePayment = payment === "transfer" && !transferOk ? "cash" : payment;
   const deliveryIncomplete =
     mode === "delivery" &&
     (address.trim() === "" || neighborhood.trim() === "" || phone.trim() === "");
+  const invoiceIncomplete =
+    activePayment === "transfer" &&
+    (invoiceName.trim() === "" ||
+      invoiceCc.trim() === "" ||
+      invoicePhone.trim() === "" ||
+      invoiceEmail.trim() === "" ||
+      !invoiceEmail.includes("@") ||
+      invoiceAddress.trim() === "" ||
+      invoiceCity.trim() === "");
   async function sendOrder() {
     if (sendingRef.current) return;
     sendingRef.current = true;
@@ -74,6 +95,19 @@ export function Pedido() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          customer_name: customerName,
+          payment: activePayment,
+          invoice:
+            activePayment === "transfer"
+              ? {
+                  name: invoiceName,
+                  cc: invoiceCc,
+                  phone: invoicePhone,
+                  email: invoiceEmail,
+                  address: invoiceAddress,
+                  city: invoiceCity,
+                }
+              : undefined,
           fulfillment: mode,
           lines: lines.map((line) => ({
             product_id: line.id,
@@ -173,8 +207,150 @@ export function Pedido() {
       </div>
       <p className="mt-6 flex items-baseline justify-between text-lg">
         <span>Total</span>
-        <span className="tabular-nums">{formatCOP(orderTotal(lines))}</span>
+        <span className="tabular-nums">{formatCOP(total)}</span>
       </p>
+
+      <label className="mt-10 block" htmlFor="nombre">
+        <span className="text-sm font-medium">Nombre</span>
+        <input
+          id="nombre"
+          value={customerName}
+          onChange={(event) => {
+            setCustomerName(event.target.value);
+            setError("");
+          }}
+          required
+          className="mt-2 h-11 w-full border border-line px-3 text-base"
+        />
+      </label>
+
+      <fieldset className="mt-10">
+        <legend className="text-sm font-medium">Pago</legend>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label
+            className={`flex min-h-11 items-center border px-3 py-2 text-sm leading-tight focus-within:outline-2 focus-within:outline-offset-3 ${activePayment === "cash" ? "border-ink" : "border-line"}`}
+          >
+            <input
+              className="sr-only"
+              type="radio"
+              name="pago"
+              value="cash"
+              checked={activePayment === "cash"}
+              onChange={() => {
+                setPayment("cash");
+                setError("");
+              }}
+            />
+            Efectivo
+          </label>
+          <label
+            className={`flex min-h-11 items-center border px-3 py-2 text-sm leading-tight focus-within:outline-2 focus-within:outline-offset-3 ${!transferOk ? "cursor-not-allowed opacity-50" : ""} ${activePayment === "transfer" ? "border-ink" : "border-line"}`}
+          >
+            <input
+              className="sr-only"
+              type="radio"
+              name="pago"
+              value="transfer"
+              checked={activePayment === "transfer"}
+              disabled={!transferOk}
+              onChange={() => {
+                setPayment("transfer");
+                setError("");
+              }}
+            />
+            Transferencia
+          </label>
+        </div>
+        {!transferOk ? (
+          <p className="mt-2 text-sm">La transferencia es para pedidos de más de $1.000.000.</p>
+        ) : null}
+      </fieldset>
+
+      {activePayment === "transfer" ? (
+        <fieldset className="mt-6 space-y-4">
+          <legend className="text-sm font-medium">Facturación electrónica</legend>
+          <label className="block" htmlFor="factura-nombre">
+            <span className="text-sm">Nombre</span>
+            <input
+              id="factura-nombre"
+              value={invoiceName}
+              onChange={(event) => {
+                setInvoiceName(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+          <label className="block" htmlFor="factura-cc">
+            <span className="text-sm">Cc</span>
+            <input
+              id="factura-cc"
+              value={invoiceCc}
+              onChange={(event) => {
+                setInvoiceCc(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+          <label className="block" htmlFor="factura-telefono">
+            <span className="text-sm">Número de teléfono</span>
+            <input
+              id="factura-telefono"
+              type="tel"
+              value={invoicePhone}
+              onChange={(event) => {
+                setInvoicePhone(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+          <label className="block" htmlFor="factura-correo">
+            <span className="text-sm">Correo</span>
+            <input
+              id="factura-correo"
+              type="email"
+              value={invoiceEmail}
+              onChange={(event) => {
+                setInvoiceEmail(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+          <label className="block" htmlFor="factura-direccion">
+            <span className="text-sm">Dirección</span>
+            <input
+              id="factura-direccion"
+              value={invoiceAddress}
+              onChange={(event) => {
+                setInvoiceAddress(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+          <label className="block" htmlFor="factura-ciudad">
+            <span className="text-sm">Ciudad</span>
+            <input
+              id="factura-ciudad"
+              value={invoiceCity}
+              onChange={(event) => {
+                setInvoiceCity(event.target.value);
+                setError("");
+              }}
+              required
+              className="mt-2 h-11 w-full border border-line px-3 text-base"
+            />
+          </label>
+        </fieldset>
+      ) : null}
 
       <fieldset className="mt-10">
         <legend className="text-sm font-medium">Entrega</legend>
@@ -229,7 +405,7 @@ export function Pedido() {
               <span className="text-sm">Ciudad</span>
               <select
                 value="Valledupar"
-                className="mt-2 h-11 w-full border border-line bg-paper px-3 text-base"
+                className="store-select mt-2 h-11 w-full border border-line bg-paper px-3 text-base"
                 aria-describedby="ciudad-nota"
               >
                 <option value="Valledupar">Valledupar</option>
@@ -310,10 +486,26 @@ export function Pedido() {
             push(message, "error");
             return;
           }
-          if (incompleteRefs || deliveryIncomplete) {
-            const message = incompleteRefs
-              ? "Completa el mínimo de cada referencia antes de pedir."
-              : "Completa la dirección, el barrio y el teléfono.";
+          if (incompleteRefs) {
+            const message = "Completa el mínimo de cada referencia antes de pedir.";
+            setError(message);
+            push(message, "error");
+            return;
+          }
+          if (customerName.trim() === "") {
+            const message = "Escribe tu nombre.";
+            setError(message);
+            push(message, "error");
+            return;
+          }
+          if (invoiceIncomplete) {
+            const message = "Completa los datos de facturación electrónica.";
+            setError(message);
+            push(message, "error");
+            return;
+          }
+          if (deliveryIncomplete) {
+            const message = "Completa la dirección, el barrio y el teléfono.";
             setError(message);
             push(message, "error");
             return;

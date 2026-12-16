@@ -11,9 +11,12 @@ import (
 )
 
 const (
-	storePhone   = "573107800741"
-	storeAddress = "Carrera 7 #18B-23, Galería, Valledupar"
-	storeHours   = "Lunes a sábado, 8:00 a. m. a 4:40 p. m."
+	storePhone       = "573107800741"
+	storeName        = "Cacharrería y Variedades Zuluaga"
+	storeAddress     = "Carrera 7 #18B-23, Galería, Valledupar"
+	storeHours       = "Lunes a sábado, 8:00 a. m. a 4:40 p. m."
+	transferMinTotal = int64(1_000_000)
+	maxFieldRunes    = 120
 )
 
 type OrderStore interface {
@@ -35,10 +38,22 @@ type OrderDelivery struct {
 	Notes        string `json:"notes,omitempty"`
 }
 
+type OrderInvoice struct {
+	Name    string `json:"name"`
+	Cc      string `json:"cc"`
+	Phone   string `json:"phone"`
+	Email   string `json:"email"`
+	Address string `json:"address"`
+	City    string `json:"city"`
+}
+
 type OrderRequest struct {
-	Lines       []OrderLine    `json:"lines"`
-	Fulfillment string         `json:"fulfillment"`
-	Delivery    *OrderDelivery `json:"delivery,omitempty"`
+	Lines        []OrderLine    `json:"lines"`
+	CustomerName string         `json:"customer_name"`
+	Payment      string         `json:"payment"`
+	Invoice      *OrderInvoice  `json:"invoice,omitempty"`
+	Fulfillment  string         `json:"fulfillment"`
+	Delivery     *OrderDelivery `json:"delivery,omitempty"`
 }
 
 type Discrepancy struct {
@@ -84,6 +99,9 @@ func (s *Order) Build(ctx context.Context, in OrderRequest) (string, error) {
 	}
 	lines, err := aggregate(in.Lines)
 	if err != nil {
+		return "", err
+	}
+	if err := checkCustomer(in); err != nil {
 		return "", err
 	}
 	if err := checkFulfillment(in); err != nil {
@@ -147,7 +165,11 @@ func (s *Order) Build(ctx context.Context, in OrderRequest) (string, error) {
 	if len(discrepancies) > 0 {
 		return "", &DiscrepancyError{Discrepancies: discrepancies}
 	}
-	return whatsappURL(orderText(lines, in)), nil
+	total := orderSum(lines)
+	if err := checkPayment(in, total); err != nil {
+		return "", err
+	}
+	return whatsappURL(orderText(lines, in, total)), nil
 }
 
 func aggregate(in []OrderLine) ([]builtLine, error) {
@@ -179,6 +201,17 @@ func aggregate(in []OrderLine) ([]builtLine, error) {
 	return lines, nil
 }
 
+func checkCustomer(in OrderRequest) error {
+	name := strings.TrimSpace(in.CustomerName)
+	if name == "" {
+		return &model.StatusError{Status: 400, Msg: "Escribe tu nombre."}
+	}
+	if utf8.RuneCountInString(name) > maxFieldRunes {
+		return &model.StatusError{Status: 400, Msg: "El nombre es demasiado largo."}
+	}
+	return nil
+}
+
 func checkFulfillment(in OrderRequest) error {
 	switch in.Fulfillment {
 	case "pickup":
@@ -191,6 +224,52 @@ func checkFulfillment(in OrderRequest) error {
 	default:
 		return &model.StatusError{Status: 400, Msg: "Elige recoger en tienda o domicilio."}
 	}
+}
+
+func checkPayment(in OrderRequest, total int64) error {
+	switch in.Payment {
+	case "cash":
+		return nil
+	case "transfer":
+		if total <= transferMinTotal {
+			return &model.StatusError{Status: 400, Msg: "La transferencia es para pedidos de más de $1.000.000."}
+		}
+		return checkInvoice(in.Invoice)
+	default:
+		return &model.StatusError{Status: 400, Msg: "Elige efectivo o transferencia."}
+	}
+}
+
+func checkInvoice(inv *OrderInvoice) error {
+	if inv == nil {
+		return &model.StatusError{Status: 400, Msg: "Completa los datos de facturación electrónica."}
+	}
+	name := strings.TrimSpace(inv.Name)
+	cc := strings.TrimSpace(inv.Cc)
+	phone := strings.TrimSpace(inv.Phone)
+	email := strings.TrimSpace(inv.Email)
+	address := strings.TrimSpace(inv.Address)
+	city := strings.TrimSpace(inv.City)
+	if name == "" || cc == "" || phone == "" || email == "" || address == "" || city == "" {
+		return &model.StatusError{Status: 400, Msg: "Completa los datos de facturación electrónica."}
+	}
+	if !strings.Contains(email, "@") {
+		return &model.StatusError{Status: 400, Msg: "El correo de facturación no es válido."}
+	}
+	for _, field := range []string{name, cc, phone, email, address, city} {
+		if utf8.RuneCountInString(field) > maxFieldRunes {
+			return &model.StatusError{Status: 400, Msg: "Un dato de facturación es demasiado largo."}
+		}
+	}
+	return nil
+}
+
+func orderSum(lines []builtLine) int64 {
+	var total int64
+	for _, line := range lines {
+		total += tierPrice(line.product, line.groupQty) * int64(line.qty)
+	}
+	return total
 }
 
 func uniqueIDs(lines []builtLine) []int64 {
@@ -259,37 +338,64 @@ func tierPrice(p model.Product, qty int) int64 {
 	return p.Price
 }
 
-func orderText(lines []builtLine, in OrderRequest) string {
-	head := []string{"Recoger en tienda", storeAddress, storeHours}
-	if in.Fulfillment == "delivery" {
-		notes := strings.TrimSpace(in.Delivery.Notes)
-		if utf8.RuneCountInString(notes) > 200 {
-			notes = string([]rune(notes)[:200])
-		}
-		head = []string{
-			"Domicilio",
-			"Ciudad: " + strings.TrimSpace(in.Delivery.City),
-			"Dirección: " + strings.TrimSpace(in.Delivery.Address),
-			"Barrio: " + strings.TrimSpace(in.Delivery.Neighborhood),
-			"Teléfono: " + strings.TrimSpace(in.Delivery.Phone),
-		}
-		if notes != "" {
-			head = append(head, "Notas: "+notes)
-		}
+func orderText(lines []builtLine, in OrderRequest, total int64) string {
+	parts := []string{
+		"*PEDIDO*",
+		storeName,
+		"",
+		"*Cliente*",
+		strings.TrimSpace(in.CustomerName),
+		"",
+		"*Pago*",
+		paymentLabel(in.Payment),
 	}
-	var total int64
-	body := make([]string, 0, len(lines))
+	if in.Payment == "transfer" && in.Invoice != nil {
+		parts = append(parts, "", "*Facturación electrónica*",
+			"Nombre: "+strings.TrimSpace(in.Invoice.Name),
+			"Cc: "+strings.TrimSpace(in.Invoice.Cc),
+			"Número de teléfono: "+strings.TrimSpace(in.Invoice.Phone),
+			"Correo: "+strings.TrimSpace(in.Invoice.Email),
+			"Dirección: "+strings.TrimSpace(in.Invoice.Address),
+			"Ciudad: "+strings.TrimSpace(in.Invoice.City),
+		)
+	}
+	parts = append(parts, "", "*Entrega*")
+	parts = append(parts, deliveryLines(in)...)
+	parts = append(parts, "", "*Productos*")
 	for _, line := range lines {
-		unit := tierPrice(line.product, line.groupQty)
-		lineTotal := unit * int64(line.qty)
-		total += lineTotal
-		body = append(body, lineLabel(line)+" x"+strconv.Itoa(line.qty)+" — "+formatCOP(lineTotal))
+		lineTotal := tierPrice(line.product, line.groupQty) * int64(line.qty)
+		parts = append(parts, lineLabel(line)+" x"+strconv.Itoa(line.qty)+" — *"+formatCOP(lineTotal)+"*")
 	}
-	parts := append([]string{"Pedido CVZ"}, head...)
-	parts = append(parts, "")
-	parts = append(parts, body...)
-	parts = append(parts, "", "Total: "+formatCOP(total))
+	parts = append(parts, "", "*Total:* *"+formatCOP(total)+"*")
 	return strings.Join(parts, "\n")
+}
+
+func paymentLabel(payment string) string {
+	if payment == "transfer" {
+		return "Transferencia"
+	}
+	return "Efectivo"
+}
+
+func deliveryLines(in OrderRequest) []string {
+	if in.Fulfillment != "delivery" {
+		return []string{"Recoger en tienda", storeAddress, storeHours}
+	}
+	notes := strings.TrimSpace(in.Delivery.Notes)
+	if utf8.RuneCountInString(notes) > 200 {
+		notes = string([]rune(notes)[:200])
+	}
+	lines := []string{
+		"Domicilio",
+		"Ciudad: " + strings.TrimSpace(in.Delivery.City),
+		"Dirección: " + strings.TrimSpace(in.Delivery.Address),
+		"Barrio: " + strings.TrimSpace(in.Delivery.Neighborhood),
+		"Teléfono: " + strings.TrimSpace(in.Delivery.Phone),
+	}
+	if notes != "" {
+		lines = append(lines, "Notas: "+notes)
+	}
+	return lines
 }
 
 func lineLabel(line builtLine) string {

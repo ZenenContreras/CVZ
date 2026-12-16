@@ -75,13 +75,24 @@ test("variantSlug deja el nombre en la ruta", () => {
 
 test("recoger nombra la tienda y domicilio usa los campos escritos", () => {
   const lines = [{ name: "Cuaderno", price: 4200, qty: 2, variant: "Rayado" }];
-  const pickup = orderMessage({ lines, fulfillment: "pickup" });
+  const pickup = orderMessage({
+    lines,
+    customerName: "Ana",
+    payment: "cash",
+    fulfillment: "pickup",
+  });
+  assert.match(pickup, /\*PEDIDO\*/);
+  assert.match(pickup, /\*Cliente\*/);
+  assert.match(pickup, /Ana/);
+  assert.match(pickup, /Efectivo/);
   assert.match(pickup, /Recoger en tienda/);
   assert.match(pickup, /Cuaderno · Rayado x2/);
   assert.ok(pickup.includes(formatCOP(8400)));
 
   const delivery = orderMessage({
     lines,
+    customerName: "Ana",
+    payment: "cash",
     fulfillment: "delivery",
     delivery: {
       city: "Valledupar",

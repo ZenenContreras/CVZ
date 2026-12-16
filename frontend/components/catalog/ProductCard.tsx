@@ -37,7 +37,7 @@ export function ProductCard({ product }: { product: Product }) {
               href={`/p/${product.slug}`}
               className="flex h-11 w-full items-center justify-center border border-ink bg-ink text-sm text-paper"
             >
-              Elegir variación
+              Elegir Opciones
             </Link>
           ) : (
             <AddButton product={{ ...product, mix: true }} />

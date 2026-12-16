@@ -344,6 +344,8 @@ paths:
             schema:
               $ref: "#/components/schemas/WhatsAppOrder"
             example:
+              customer_name: Ana Pérez
+              payment: cash
               fulfillment: pickup
               lines:
                 - product_id: 10
@@ -1569,7 +1571,7 @@ components:
 
     WhatsAppOrder:
       type: object
-      required: [lines, fulfillment]
+      required: [lines, customer_name, payment, fulfillment]
       properties:
         lines:
           type: array
@@ -1592,6 +1594,29 @@ components:
                 type: integer
                 format: int64
                 description: Precio unitario que vio el cliente, ya con el tramo. No se usa para cobrar.
+        customer_name:
+          type: string
+          maxLength: 120
+        payment:
+          type: string
+          enum: [cash, transfer]
+          description: transfer solo si el total de la base es mayor a 1000000
+        invoice:
+          type: object
+          description: Obligatorio con payment=transfer
+          properties:
+            name:
+              type: string
+            cc:
+              type: string
+            phone:
+              type: string
+            email:
+              type: string
+            address:
+              type: string
+            city:
+              type: string
         fulfillment:
           type: string
           enum: [pickup, delivery]

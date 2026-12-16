@@ -107,10 +107,10 @@ func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.
 
 func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern, brandSlug string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
-	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name).
+	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name) y unaccent(description).
 	const match = `p.active
 		AND ($1 = '' OR p.category_id IN (SELECT id FROM branch))
-		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\')
+		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\')
 		AND ($4::bigint IS NULL OR p.price >= $4)
 		AND ($5::bigint IS NULL OR p.price <= $5)
 		AND ($6 = '' OR p.brand_id = (SELECT id FROM brands WHERE slug = $6))`

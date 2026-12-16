@@ -51,6 +51,17 @@ export type Delivery = {
   notes?: string;
 };
 
+export type Invoice = {
+  name: string;
+  cc: string;
+  phone: string;
+  email: string;
+  address: string;
+  city: string;
+};
+
+export const TRANSFER_MIN_TOTAL = 1_000_000;
+
 export type ReferenceGroup = {
   key: string;
   code: string;
@@ -240,28 +251,49 @@ export function referenceComplete(lines: OrderLine[]) {
 
 export function orderMessage(input: {
   lines: OrderLine[];
+  customerName: string;
+  payment: "cash" | "transfer";
+  invoice?: Invoice;
   fulfillment: "pickup" | "delivery";
   delivery?: Delivery;
 }) {
   const lines = input.lines.filter((line) => line.qty > 0);
-  const head =
-    input.fulfillment === "pickup"
-      ? ["Recoger en tienda", STORE.address, STORE.hours]
-      : deliveryHead(input.delivery);
-  return [
-    "Pedido CVZ",
-    ...head,
+  const parts = [
+    "*PEDIDO*",
+    "Cacharrería y Variedades Zuluaga",
     "",
-    ...lines.map((line) => {
-      const unit = unitPrice(line, pricingQty(line, lines));
-      return `${lineLabel(line)} x${line.qty} — ${formatCOP(unit * line.qty)}`;
-    }),
+    "*Cliente*",
+    input.customerName.trim(),
     "",
-    `Total: ${formatCOP(orderTotal(lines))}`,
-  ].join("\n");
+    "*Pago*",
+    input.payment === "transfer" ? "Transferencia" : "Efectivo",
+  ];
+  if (input.payment === "transfer" && input.invoice) {
+    const inv = input.invoice;
+    parts.push(
+      "",
+      "*Facturación electrónica*",
+      `Nombre: ${inv.name.trim()}`,
+      `Cc: ${inv.cc.trim()}`,
+      `Número de teléfono: ${inv.phone.trim()}`,
+      `Correo: ${inv.email.trim()}`,
+      `Dirección: ${inv.address.trim()}`,
+      `Ciudad: ${inv.city.trim()}`,
+    );
+  }
+  parts.push("", "*Entrega*", ...deliveryHead(input.fulfillment, input.delivery), "", "*Productos*");
+  for (const line of lines) {
+    const unit = unitPrice(line, pricingQty(line, lines));
+    parts.push(`${lineLabel(line)} x${line.qty} — *${formatCOP(unit * line.qty)}*`);
+  }
+  parts.push("", `*Total:* *${formatCOP(orderTotal(lines))}*`);
+  return parts.join("\n");
 }
 
-function deliveryHead(delivery?: Delivery) {
+function deliveryHead(fulfillment: "pickup" | "delivery", delivery?: Delivery) {
+  if (fulfillment === "pickup") {
+    return ["Recoger en tienda", STORE.address, STORE.hours];
+  }
   const city = (delivery?.city ?? "").trim();
   const address = (delivery?.address ?? "").trim();
   const neighborhood = (delivery?.neighborhood ?? "").trim();
