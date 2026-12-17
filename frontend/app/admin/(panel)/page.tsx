@@ -19,11 +19,11 @@ async function Resumen() {
   const stats = await getAdminStats();
   return (
     <section>
-      <h1 className="text-2xl font-semibold">Resumen</h1>
-      <p className="mt-3 max-w-2xl text-sm text-stone-600">
+      <h1 className="mb-6 text-2xl font-semibold">Resumen</h1>
+      <p className="mb-6 max-w-2xl text-sm text-stone-600">
         Un pedido armado abre WhatsApp. No confirma que el mensaje se haya enviado.
       </p>
-      <div className="mt-10 space-y-12">
+      <div className="space-y-12">
         {stats.windows.map((window) => (
           <Window key={window.label} window={window} />
         ))}
@@ -99,7 +99,7 @@ function Tile({ value, label, hint }: { value: string; label: string; hint: stri
   return (
     <div className="border border-stone-300 px-4 py-4">
       <p className="text-2xl tabular-nums">{value}</p>
-      <p className="mt-2 text-sm font-medium">{label}</p>
+      <p className="mt-3 text-sm font-medium">{label}</p>
       <p className="mt-1 text-sm text-stone-600">{hint}</p>
     </div>
   );

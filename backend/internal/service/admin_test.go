@@ -46,7 +46,7 @@ func TestBlockCategoryDelete(t *testing.T) {
 	}
 }
 
-func TestPlaceCategoryAndBrand(t *testing.T) {
+func TestPlaceCategory(t *testing.T) {
 	id := int64(2)
 	parent := int64(1)
 	if _, err := placeCategory(nil, nil, false, 0, ""); err == nil {

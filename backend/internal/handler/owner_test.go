@@ -13,7 +13,7 @@ import (
 	"github.com/ZenenContreras/CVZ/backend/internal/service"
 )
 
-func TestStaffTokenCannotCreateBrand(t *testing.T) {
+func TestStaffTokenCannotCreateStaff(t *testing.T) {
 	token, err := auth.Sign("ana", auth.RoleStaff, "secret", time.Now().Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)

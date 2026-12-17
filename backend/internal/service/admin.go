@@ -601,13 +601,6 @@ func placeCategory(id, parentID *int64, found bool, childCount int, name string)
 	return nil, &model.StatusError{Status: 400, Msg: "Asignale una subcategoría al producto."}
 }
 
-func normalizeBrand(id *int64) *int64 {
-	if id == nil || *id < 1 {
-		return nil
-	}
-	return id
-}
-
 func cleanProduct(in model.Product) (model.Product, error) {
 	name, err := cleanName(in.Name)
 	if err != nil {

@@ -338,7 +338,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 			WHEN 'one' THEN category_id = $2 OR category_id IN (SELECT id FROM categories WHERE parent_id = $2)
 			ELSE true
 		END
-		AND ($3 = '' OR lower(code) = lower($3) OR unaccent(code) ILIKE unaccent($4) ESCAPE '\' OR unaccent(name) ILIKE unaccent($4) ESCAPE '\')
+		AND ($3 = '' OR lower(code) = lower($3) OR unaccent(code) ILIKE unaccent($4) ESCAPE '\' OR unaccent(name) ILIKE unaccent($4) ESCAPE '\' OR unaccent(brand) ILIKE unaccent($4) ESCAPE '\')
 	`
 	var total int
 	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products `+where, mode, categoryID, query, pattern).Scan(&total)

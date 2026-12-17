@@ -3,8 +3,7 @@
 import { useActionState } from "react";
 import type { FormState } from "@/lib/form-state";
 
-const field =
-  "mt-2 w-full rounded border border-stone-300 px-3 py-3 text-base";
+const field = "mt-1 w-full rounded border border-stone-300 px-3 py-2 text-base";
 
 export function LoginForm({
   action,
@@ -14,13 +13,13 @@ export function LoginForm({
   const [state, formAction, pending] = useActionState(action, { error: "" });
 
   return (
-    <form action={formAction} className="mt-8 flex flex-col gap-5">
-      <label className="block">
-        <span className="text-sm">Usuario</span>
+    <form action={formAction} className="mt-0 flex flex-col gap-4">
+      <label className="block max-w-72">
+        <span className="block text-sm">Usuario</span>
         <input name="username" type="text" required autoComplete="username" className={field} />
       </label>
-      <label className="block">
-        <span className="text-sm">Contraseña</span>
+      <label className="block max-w-72">
+        <span className="block text-sm">Contraseña</span>
         <input name="password" type="password" required autoComplete="current-password" className={field} />
       </label>
       {state.error ? (
@@ -31,7 +30,7 @@ export function LoginForm({
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-stone-900 px-4 py-3 text-white disabled:opacity-60"
+        className="h-10 w-fit rounded bg-stone-900 px-4 text-sm text-white disabled:opacity-60"
       >
         {pending ? "Entrando…" : "Entrar"}
       </button>
