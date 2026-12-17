@@ -466,7 +466,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProductPage"
         "400":
-          description: `categoria` o `q` inválidos
+          description: "`categoria` o `q` inválidos"
           content:
             application/json:
               schema:
@@ -1570,7 +1570,7 @@ components:
           type: string
         image:
           type: string
-          description: `/imagenes/c{id}.webp?v=` o vacía; solo tiene sentido en raíces
+          description: "`/imagenes/c{id}.webp?v=` o vacía; solo tiene sentido en raíces"
         children:
           type: array
           items:
@@ -1672,7 +1672,7 @@ components:
           description: Etiqueta del grupo de variaciones (p. ej. Color)
         image:
           type: string
-          description: `/imagenes/{id}.webp?v=` o vacía; en listados puede venir de una variación
+          description: "`/imagenes/{id}.webp?v=` o vacía; en listados puede venir de una variación"
         min_qty:
           type: integer
           minimum: 1
