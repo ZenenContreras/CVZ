@@ -44,30 +44,35 @@ async function Accounts() {
           {staff.map((account) => (
             <li
               key={account.id}
-              className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-end sm:px-4"
+              className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-4"
             >
-              <span className="min-w-0 flex-1 font-medium sm:pb-2">{account.username}</span>
-              <ActionForm
-                action={updateStaffPassword}
-                resetOnOk
-                className="flex min-w-0 flex-wrap items-end gap-3"
-              >
-                <input type="hidden" name="id" value={account.id} />
-                <label className="block w-full min-w-0 max-w-72">
-                  <span className="block text-sm">Nueva contraseña</span>
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    autoComplete="new-password"
-                    className={field}
-                  />
-                </label>
-                <button type="submit" className="h-10 shrink-0 rounded border border-stone-300 px-4 text-sm">
-                  Cambiar
-                </button>
-              </ActionForm>
-              <ActionForm action={deleteStaff}>
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-3">
+                <span className="shrink-0 font-medium">{account.username}</span>
+                <ActionForm
+                  action={updateStaffPassword}
+                  resetOnOk
+                  className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center"
+                >
+                  <input type="hidden" name="id" value={account.id} />
+                  <label className="block w-full min-w-0 max-w-72 sm:flex sm:max-w-none sm:items-center sm:gap-2">
+                    <span className="block text-sm sm:shrink-0">Nueva contraseña</span>
+                    <input
+                      name="password"
+                      type="password"
+                      required
+                      autoComplete="new-password"
+                      className={`${field} sm:mt-0 sm:w-56`}
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="h-10 shrink-0 rounded border border-stone-300 px-4 text-sm"
+                  >
+                    Cambiar
+                  </button>
+                </ActionForm>
+              </div>
+              <ActionForm action={deleteStaff} className="sm:shrink-0">
                 <input type="hidden" name="id" value={account.id} />
                 <button type="submit" className="h-10 px-1 text-sm text-red-800 hover:underline">
                   Borrar
