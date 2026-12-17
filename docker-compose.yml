@@ -36,7 +36,10 @@ services:
       - "8080:8080"
 
   web:
-    build: ./frontend
+    build:
+      context: ./frontend
+      # shortcut: next/font/google baja de fonts.gstatic.com en el build; sin host, Docker Desktop a veces no resuelve
+      network: host
     environment:
       API_URL: http://api:8080
       ADMIN_USER: cvz
