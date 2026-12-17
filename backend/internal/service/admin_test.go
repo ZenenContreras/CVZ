@@ -62,14 +62,6 @@ func TestPlaceCategoryAndBrand(t *testing.T) {
 	if err != nil || got == nil || *got != id {
 		t.Fatalf("subcategoría: %v %v", got, err)
 	}
-	zero := int64(0)
-	if normalizeBrand(nil) != nil || normalizeBrand(&zero) != nil {
-		t.Fatal("marca vacía debería quedar en nulo")
-	}
-	five := int64(5)
-	if brand := normalizeBrand(&five); brand == nil || *brand != 5 {
-		t.Fatalf("marca: %v", brand)
-	}
 }
 
 func TestCleanProductMinQty(t *testing.T) {

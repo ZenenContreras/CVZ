@@ -18,8 +18,7 @@ type CatalogStore interface {
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
 	PriceBounds(ctx context.Context, categorySlug string) (min, max int64, err error)
-	ActiveBrandsByRoot(ctx context.Context) (map[int64][]model.Brand, error)
-	ListProducts(ctx context.Context, categorySlug, query, pattern, brandSlug string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
+	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 	ProductsForOrder(ctx context.Context, ids []int64) ([]model.Product, error)
@@ -40,17 +39,7 @@ func (s *Catalog) Categories(ctx context.Context) ([]model.Category, error) {
 		if err != nil {
 			return nil, err
 		}
-		tree := buildTree(flat)
-		brands, err := s.store.ActiveBrandsByRoot(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for i := range tree {
-			if list := brands[tree[i].ID]; len(list) > 0 {
-				tree[i].Brands = list
-			}
-		}
-		return tree, nil
+		return buildTree(flat), nil
 	})
 }
 
@@ -84,7 +73,7 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 	return cat, nil
 }
 
-func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery, brandSlug string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
+func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
 	query, err := NormalizeQuery(rawQuery)
 	if err != nil {
 		return model.ProductPage{}, err
@@ -94,9 +83,9 @@ func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery, brandSlu
 	}
 	page, pageSize = normalizePage(page, pageSize)
 	load := func(ctx context.Context) (model.ProductPage, error) {
-		return s.loadProducts(ctx, categorySlug, query, brandSlug, minPrice, maxPrice, page, pageSize)
+		return s.loadProducts(ctx, categorySlug, query, minPrice, maxPrice, page, pageSize)
 	}
-	if !bareListing(query, brandSlug, minPrice, maxPrice) || s.cache == nil {
+	if !bareListing(query, minPrice, maxPrice) || s.cache == nil {
 		return load(ctx)
 	}
 	var catID int64
@@ -117,12 +106,12 @@ func (s *Catalog) Products(ctx context.Context, categorySlug, rawQuery, brandSlu
 	return cache.GetOrLoad(ctx, s.cache, cache.ProductsKey(catID, ver, page, pageSize), cache.ListOptions(), load)
 }
 
-func bareListing(query, brandSlug string, minPrice, maxPrice *int64) bool {
-	return query == "" && strings.TrimSpace(brandSlug) == "" && minPrice == nil && maxPrice == nil
+func bareListing(query string, minPrice, maxPrice *int64) bool {
+	return query == "" && minPrice == nil && maxPrice == nil
 }
 
-func (s *Catalog) loadProducts(ctx context.Context, categorySlug, query, brandSlug string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
-	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), strings.TrimSpace(brandSlug), minPrice, maxPrice, pageSize, (page-1)*pageSize)
+func (s *Catalog) loadProducts(ctx context.Context, categorySlug, query string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
+	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), minPrice, maxPrice, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}

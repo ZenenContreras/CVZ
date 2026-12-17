@@ -1,14 +1,14 @@
-import { apiURL, type Brand, type Product, type ProductPage } from "@/lib/api";
+import { apiURL, type Product, type ProductPage } from "@/lib/api";
 import { requireAdmin } from "@/lib/admin-session";
 
 export async function adminSend(path: string, method: string, body?: unknown) {
-  const password = await requireAdmin();
+  const token = await requireAdmin();
   let res: Response;
   try {
     res = await fetch(apiURL(path), {
       method,
       headers: {
-        Authorization: `Bearer ${password}`,
+        Authorization: `Bearer ${token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -34,12 +34,12 @@ export async function adminSend(path: string, method: string, body?: unknown) {
 }
 
 export async function adminUpload(path: string, body: FormData) {
-  const password = await requireAdmin();
+  const token = await requireAdmin();
   let res: Response;
   try {
     res = await fetch(apiURL(path), {
       method: "POST",
-      headers: { Authorization: `Bearer ${password}` },
+      headers: { Authorization: `Bearer ${token}` },
       body,
       cache: "no-store",
     });
@@ -68,14 +68,58 @@ export async function getAdminProducts(opts: { categoria?: string; page?: number
   return res.data as ProductPage;
 }
 
-export async function getAdminBrands() {
-  const res = await adminSend("/api/admin/brands", "GET");
-  if (!res.ok) throw new Error(res.error);
-  return res.data as Brand[];
-}
-
 export async function getAdminProduct(id: string) {
   const res = await adminSend(`/api/admin/products/${encodeURIComponent(id)}`, "GET");
   if (!res.ok) return null;
   return res.data as Product;
+}
+
+export type StatsWindow = {
+  label: string;
+  views: number;
+  visitors: number;
+  carts: number;
+  carts_without_order: number;
+  orders: number;
+  orders_total: number;
+  orders_average: number;
+  cash: number;
+  transfer: number;
+  pickup: number;
+  delivery: number;
+  top_products: { name: string; qty: number; total: number }[];
+};
+
+export type StaffAccount = { id: number; username: string; created_at: string };
+
+export type AuditEntry = {
+  id: number;
+  actor: string;
+  role: string;
+  action: string;
+  entity: string;
+  entity_id: number;
+  label: string;
+  created_at: string;
+};
+
+export type AuditPage = { items: AuditEntry[]; total: number; page: number; page_size: number };
+
+export async function getAdminStats() {
+  const res = await adminSend("/api/admin/stats", "GET");
+  if (!res.ok) throw new Error(res.error);
+  return res.data as { windows: StatsWindow[] };
+}
+
+export async function getAdminStaff() {
+  const res = await adminSend("/api/admin/staff", "GET");
+  if (!res.ok) throw new Error(res.error);
+  return res.data as StaffAccount[];
+}
+
+export async function getAdminAudit(page: number) {
+  const q = page > 1 ? `?page=${page}` : "";
+  const res = await adminSend(`/api/admin/audit${q}`, "GET");
+  if (!res.ok) throw new Error(res.error);
+  return res.data as AuditPage;
 }

@@ -15,20 +15,18 @@ import { PriceField } from "@/components/admin/PriceField";
 import { DirtySubmit, UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
-import type { Brand, Category, Product } from "@/lib/api";
+import type { Category, Product } from "@/lib/api";
 import { imageFileError } from "@/lib/image-file";
 
 export function ProductForm({
   action,
   product,
   categories,
-  brands,
   guard = true,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   product?: Product;
   categories: Category[];
-  brands: Brand[];
   guard?: boolean;
 }) {
   const { push } = useToast();
@@ -37,7 +35,6 @@ export function ProductForm({
   const [formKey, setFormKey] = useState(0);
   const initial = useMemo(() => placement(categories, product?.category_id ?? null), [categories, product?.category_id]);
   const [rootID, setRootID] = useState(initial.rootID);
-  const [brandID, setBrandID] = useState<number | "">(product?.brand_id ?? "");
   const [subID, setSubID] = useState(initial.subID);
   const [preview, setPreview] = useState(product?.image ?? "");
   const formRef = useRef<HTMLFormElement>(null);
@@ -57,7 +54,6 @@ export function ProductForm({
     if (state.ok && !product) {
       setFormKey((n) => n + 1);
       setRootID("");
-      setBrandID("");
       setSubID("");
       setPreview("");
     }
@@ -203,22 +199,9 @@ export function ProductForm({
               ))}
             </select>
           </label>
-          <label className="block max-lg:order-9">
-            <span className="text-sm">Marca</span>
-            <select
-              name="brand_id"
-              value={brandID}
-              onChange={(event) => setBrandID(event.target.value ? Number(event.target.value) : "")}
-              className="admin-select mt-1 w-full rounded border border-stone-300 px-3 py-2"
-            >
-              <option value="">Sin marca</option>
-              {brands.map((brand) => (
-                <option key={brand.id} value={brand.id}>
-                  {brand.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="max-lg:order-9">
+            <CountedField label="Marca" name="brand" max={120} defaultValue={product?.brand ?? ""} />
+          </div>
           <label className="block max-lg:order-10">
             <span className="text-sm">Subcategoría</span>
             <select

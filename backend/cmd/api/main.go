@@ -52,11 +52,15 @@ func main() {
 	catalogCache.Listen(ctx)
 
 	repo := repository.NewCatalog(pool)
+	adminSvc := service.NewAdmin(repo, cfg.ImagesDir, catalogCache)
+	adminSvc.UseAudit(repo)
+	orders := service.NewOrder(repo)
+	orders.SaveWith(repo.SaveWhatsAppOrder)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", handler.Health(pool))
 	handler.NewCatalog(service.NewCatalog(repo, catalogCache)).Register(mux)
-	handler.NewAdmin(service.NewAdmin(repo, cfg.ImagesDir, catalogCache), cfg.AdminPassword).Register(mux)
-	handler.NewOrder(service.NewOrder(repo)).Register(mux)
+	handler.NewAdmin(adminSvc, service.NewPanel(repo, cfg.AdminUser, cfg.AdminPassword), cfg.AdminPassword).Register(mux)
+	handler.NewOrder(orders).Register(mux)
 	handler.NewImages(cfg.ImagesDir).Register(mux)
 	docs.Register(mux)
 	if cfg.AdminPassword == "" {

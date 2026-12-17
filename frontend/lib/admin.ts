@@ -29,10 +29,9 @@ function optionalPrice(formData: FormData, name: string) {
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
   const username = String(formData.get("username") ?? "");
   const password = String(formData.get("password") ?? "");
-  if (!(await startSession(username, password))) {
-    return { error: "Usuario o contraseña incorrectos." };
-  }
-  return { error: "", ok: true };
+  const actor = await startSession(username, password);
+  if (!actor) return { error: "Usuario o contraseña incorrectos." };
+  redirect(actor.role === "owner" ? "/admin" : "/admin/productos");
 }
 
 export async function logout() {
@@ -89,7 +88,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     available: checked(formData, "available"),
     active: checked(formData, "active"),
     category_id: subcategoryID,
-    brand_id: categoryID(formData, "brand_id"),
+    brand: String(formData.get("brand") ?? "").trim(),
     code: String(formData.get("code") ?? ""),
     variant_label: String(formData.get("variant_label") ?? ""),
   };
@@ -295,34 +294,31 @@ export async function deleteCategory(_prev: FormState, formData: FormData): Prom
   return { error: "", notice: "Categoría eliminada" };
 }
 
-export async function createBrand(_prev: FormState, formData: FormData): Promise<FormState> {
-  const res = await adminSend("/api/admin/brands", "POST", {
-    name: String(formData.get("name") ?? ""),
+export async function createStaff(_prev: FormState, formData: FormData): Promise<FormState> {
+  const res = await adminSend("/api/admin/staff", "POST", {
+    username: String(formData.get("username") ?? ""),
+    password: String(formData.get("password") ?? ""),
   });
   if (!res.ok) return { error: res.error };
-  revalidatePath("/admin/marcas");
-  revalidatePath("/");
-  return { error: "", notice: "Marca creada", ok: true };
+  revalidatePath("/admin/cuentas");
+  return { error: "", notice: "Cuenta creada", ok: true };
 }
 
-export async function updateBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function updateStaffPassword(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
-  const res = await adminSend(`/api/admin/brands/${encodeURIComponent(id)}`, "PATCH", {
-    name: String(formData.get("name") ?? ""),
+  const res = await adminSend(`/api/admin/staff/${encodeURIComponent(id)}`, "PATCH", {
+    password: String(formData.get("password") ?? ""),
   });
   if (!res.ok) return { error: res.error };
-  revalidatePath("/admin/marcas");
-  revalidatePath("/");
-  return { error: "", notice: "Cambios hechos" };
+  return { error: "", notice: "Contraseña actualizada", ok: true };
 }
 
-export async function deleteBrand(_prev: FormState, formData: FormData): Promise<FormState> {
+export async function deleteStaff(_prev: FormState, formData: FormData): Promise<FormState> {
   const id = String(formData.get("id") ?? "");
-  const res = await adminSend(`/api/admin/brands/${encodeURIComponent(id)}`, "DELETE");
+  const res = await adminSend(`/api/admin/staff/${encodeURIComponent(id)}`, "DELETE");
   if (!res.ok) return { error: res.error };
-  revalidatePath("/admin/marcas");
-  revalidatePath("/");
-  return { error: "", notice: "Marca eliminada" };
+  revalidatePath("/admin/cuentas");
+  return { error: "", notice: "Cuenta borrada" };
 }
 
 export async function deleteSubcategory(_prev: FormState, formData: FormData): Promise<FormState> {

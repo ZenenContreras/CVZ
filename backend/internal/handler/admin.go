@@ -1,27 +1,38 @@
 package handler
 
 import (
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"time"
 
+	"github.com/ZenenContreras/CVZ/backend/internal/auth"
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/ZenenContreras/CVZ/backend/internal/service"
 )
 
 type Admin struct {
 	svc      *service.Admin
+	panel    *service.Panel
 	password string
 }
 
-func NewAdmin(svc *service.Admin, password string) *Admin {
-	return &Admin{svc: svc, password: password}
+func NewAdmin(svc *service.Admin, panel *service.Panel, password string) *Admin {
+	return &Admin{svc: svc, panel: panel, password: password}
 }
 
 func (h *Admin) Register(mux *http.ServeMux) {
+	mux.HandleFunc("POST /api/admin/login", h.login)
+	mux.HandleFunc("POST /api/visit", h.visit)
+	mux.HandleFunc("POST /api/cart", h.cart)
+	mux.Handle("GET /api/admin/stats", h.owner(http.HandlerFunc(h.stats)))
+	mux.Handle("GET /api/admin/audit", h.owner(http.HandlerFunc(h.audit)))
+	mux.Handle("GET /api/admin/staff", h.owner(http.HandlerFunc(h.listStaff)))
+	mux.Handle("POST /api/admin/staff", h.owner(http.HandlerFunc(h.createStaff)))
+	mux.Handle("PATCH /api/admin/staff/{id}", h.owner(http.HandlerFunc(h.updateStaff)))
+	mux.Handle("DELETE /api/admin/staff/{id}", h.owner(http.HandlerFunc(h.deleteStaff)))
 	mux.Handle("GET /api/admin/products", h.guard(http.HandlerFunc(h.listProducts)))
 	mux.Handle("POST /api/admin/products", h.guard(http.HandlerFunc(h.createProduct)))
 	mux.Handle("GET /api/admin/products/{id}", h.guard(http.HandlerFunc(h.getProduct)))
@@ -35,38 +46,51 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/categories", h.guard(http.HandlerFunc(h.createCategory)))
 	mux.Handle("PATCH /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.updateCategory)))
 	mux.Handle("DELETE /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.deleteCategory)))
-	mux.Handle("POST /api/admin/categories/{id}/image", h.guard(http.HandlerFunc(h.uploadCategoryImage)))
-	mux.Handle("POST /api/admin/categories/{id}/move", h.guard(http.HandlerFunc(h.moveCategory)))
-	mux.Handle("GET /api/admin/brands", h.guard(http.HandlerFunc(h.listBrands)))
-	mux.Handle("POST /api/admin/brands", h.guard(http.HandlerFunc(h.createBrand)))
-	mux.Handle("PATCH /api/admin/brands/{id}", h.guard(http.HandlerFunc(h.updateBrand)))
-	mux.Handle("DELETE /api/admin/brands/{id}", h.guard(http.HandlerFunc(h.deleteBrand)))
+	mux.Handle("POST /api/admin/categories/{id}/image", h.owner(http.HandlerFunc(h.uploadCategoryImage)))
+	mux.Handle("POST /api/admin/categories/{id}/move", h.owner(http.HandlerFunc(h.moveCategory)))
 }
 
 func (h *Admin) guard(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !h.allowed(r) {
+		actor, ok := h.actorOf(r)
+		if !ok {
 			writeError(w, http.StatusUnauthorized, "No autorizado.")
 			return
 		}
-		next.ServeHTTP(w, r)
+		next.ServeHTTP(w, r.WithContext(auth.WithActor(r.Context(), actor)))
 	})
 }
 
-func (h *Admin) allowed(r *http.Request) bool {
+func (h *Admin) owner(next http.Handler) http.Handler {
+	return h.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		actor, ok := auth.From(r.Context())
+		if !ok || actor.Role != auth.RoleOwner {
+			writeError(w, http.StatusForbidden, "No autorizado.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+}
+
+func (h *Admin) actorOf(r *http.Request) (auth.Actor, bool) {
 	if h.password == "" {
-		return false
+		return auth.Actor{}, false
 	}
 	got := r.Header.Get("Authorization")
 	const prefix = "Bearer "
 	if len(got) <= len(prefix) || got[:len(prefix)] != prefix {
-		return false
+		return auth.Actor{}, false
 	}
-	token := got[len(prefix):]
-	if len(token) != len(h.password) {
-		return false
+	actor, err := auth.Parse(got[len(prefix):], h.password, time.Now())
+	if err != nil {
+		return auth.Actor{}, false
 	}
-	return subtle.ConstantTimeCompare([]byte(token), []byte(h.password)) == 1
+	return actor, true
+}
+
+func (h *Admin) isOwner(r *http.Request) bool {
+	actor, ok := auth.From(r.Context())
+	return ok && actor.Role == auth.RoleOwner
 }
 
 func (h *Admin) listProducts(w http.ResponseWriter, r *http.Request) {
@@ -138,66 +162,16 @@ func (h *Admin) updateProduct(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, product)
 }
 
-func (h *Admin) listBrands(w http.ResponseWriter, r *http.Request) {
-	brands, err := h.svc.Brands(r.Context())
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusOK, brands)
-}
-
-func (h *Admin) createBrand(w http.ResponseWriter, r *http.Request) {
-	var body struct {
-		Name string `json:"name"`
-	}
-	if !decode(w, r, &body) {
-		return
-	}
-	brand, err := h.svc.CreateBrand(r.Context(), body.Name)
-	if err != nil {
-		fail(w, r, err)
-		return
-	}
-	writeJSON(w, http.StatusCreated, brand)
-}
-
-func (h *Admin) updateBrand(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	var body struct {
-		Name string `json:"name"`
-	}
-	if !decode(w, r, &body) {
-		return
-	}
-	if err := h.svc.UpdateBrand(r.Context(), id, body.Name); err != nil {
-		fail(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (h *Admin) deleteBrand(w http.ResponseWriter, r *http.Request) {
-	id, ok := pathID(w, r)
-	if !ok {
-		return
-	}
-	if err := h.svc.DeleteBrand(r.Context(), id); err != nil {
-		fail(w, r, err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
 func (h *Admin) createCategory(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Name     string `json:"name"`
 		ParentID *int64 `json:"parent_id"`
 	}
 	if !decode(w, r, &body) {
+		return
+	}
+	if !h.isOwner(r) && (body.ParentID == nil || *body.ParentID < 1) {
+		writeError(w, http.StatusForbidden, "No autorizado.")
 		return
 	}
 	category, err := h.svc.CreateCategory(r.Context(), body.Name, body.ParentID)
@@ -220,6 +194,15 @@ func (h *Admin) updateCategory(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &body) {
 		return
 	}
+	cat, err := h.svc.Category(r.Context(), id)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	if !h.isOwner(r) && (cat.ParentID == nil || body.ParentID == nil || *body.ParentID < 1) {
+		writeError(w, http.StatusForbidden, "No autorizado.")
+		return
+	}
 	if err := h.svc.UpdateCategory(r.Context(), id, body.Name, body.ParentID); err != nil {
 		fail(w, r, err)
 		return
@@ -230,6 +213,15 @@ func (h *Admin) updateCategory(w http.ResponseWriter, r *http.Request) {
 func (h *Admin) deleteCategory(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathID(w, r)
 	if !ok {
+		return
+	}
+	cat, err := h.svc.Category(r.Context(), id)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	if !h.isOwner(r) && cat.ParentID == nil {
+		writeError(w, http.StatusForbidden, "No autorizado.")
 		return
 	}
 	if err := h.svc.DeleteCategory(r.Context(), id); err != nil {

@@ -7,8 +7,11 @@ info:
     El navegador de la tienda no llama a este API: Next.js hace el fetch en el servidor.
     No hay CORS. Los precios son enteros en pesos colombianos (COP), sin centavos.
 
-    Las rutas bajo `/api/admin` exigen `Authorization: Bearer` con el valor de `ADMIN_PASSWORD`.
-    Si la variable está vacía, todas las escrituras de admin responden 401.
+    Las rutas bajo `/api/admin`, salvo `POST /api/admin/login`, exigen `Authorization: Bearer`
+    con un token firmado con `ADMIN_PASSWORD` (usuario, rol y vencimiento).
+    Si la variable está vacía, el login y el resto del admin responden 401.
+    El rol `staff` recibe 403 en categorías raíz, en la foto y el orden de categorías,
+    y en resumen, actividad y cuentas.
   version: "1.0.0"
   contact:
     name: Cacharrería y Variedades Zuluaga
@@ -134,9 +137,8 @@ paths:
         (usar el detalle por slug).
 
         - `category`: slug; incluye productos de subcategorías (`WITH RECURSIVE`).
-        - `brand`: slug de marca. Vacío no filtra. Un slug que no existe deja la página vacía.
         - `q`: hasta 80 caracteres; prioriza código exacto (sin importar mayúsculas),
-          luego código o nombre con `ILIKE`.
+          luego código, nombre, descripción o marca con `ILIKE`.
         - `min_price` / `max_price`: enteros COP; si vienen mal formados, 400.
         - `page`: default 1, tope 10000. `page_size`: default 24, tope 100.
       parameters:
@@ -147,17 +149,10 @@ paths:
           schema:
             type: string
           example: belleza
-        - name: brand
-          in: query
-          required: false
-          description: Slug de marca. Vacío no filtra; si no existe, la página queda vacía.
-          schema:
-            type: string
-          example: colgate
         - name: q
           in: query
           required: false
-          description: Búsqueda por código o nombre (máx. 80 caracteres)
+          description: Búsqueda por código, nombre, descripción o marca (máx. 80 caracteres)
           schema:
             type: string
             maxLength: 80
@@ -337,6 +332,8 @@ paths:
         No usa la caché. Ignora precios y totales del cliente. `shown_price`, si viene,
         se compara con el precio del tramo (base, desde 6 o desde 12) según la cantidad
         agrupada por código. Líneas repetidas del mismo producto y variación se suman antes.
+        Si el enlace sale bien, se guarda el total, el pago, la entrega y las líneas.
+        No se guardan nombre, teléfono, cédula, correo ni dirección.
       requestBody:
         required: true
         content:
@@ -902,129 +899,6 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
-  /api/admin/brands:
-    get:
-      tags: [Admin marcas]
-      operationId: adminListBrands
-      summary: Listar marcas
-      security:
-        - BearerAuth: []
-      responses:
-        "200":
-          description: Marcas, por nombre
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/Brand"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "500":
-          $ref: "#/components/responses/InternalError"
-    post:
-      tags: [Admin marcas]
-      operationId: adminCreateBrand
-      summary: Crear marca
-      description: El `slug` lo arma el servidor del nombre. La marca es opcional en el producto.
-      security:
-        - BearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BrandWrite"
-            example:
-              name: Colgate
-      responses:
-        "201":
-          description: Creada
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Brand"
-        "400":
-          description: Nombre inválido
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: El nombre es obligatorio y debe tener hasta 120 caracteres.
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "409":
-          description: Demasiados con el mismo nombre
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "413":
-          $ref: "#/components/responses/BodyTooLarge"
-        "500":
-          $ref: "#/components/responses/InternalError"
-
-  /api/admin/brands/{id}:
-    patch:
-      tags: [Admin marcas]
-      operationId: adminUpdateBrand
-      summary: Renombrar marca
-      description: Cambia el nombre. El slug no se regenera.
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/BrandID"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/BrandWrite"
-      responses:
-        "204":
-          description: Actualizada (sin cuerpo)
-        "400":
-          description: Nombre inválido
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "413":
-          $ref: "#/components/responses/BodyTooLarge"
-        "500":
-          $ref: "#/components/responses/InternalError"
-    delete:
-      tags: [Admin marcas]
-      operationId: adminDeleteBrand
-      summary: Borrar marca
-      description: Falla con 409 si algún producto la usa.
-      security:
-        - BearerAuth: []
-      parameters:
-        - $ref: "#/components/parameters/BrandID"
-      responses:
-        "204":
-          description: Borrada
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          description: Todavía en uso
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Error"
-              example:
-                error: Esa marca tiene productos. Quítala de esos productos antes de eliminarla.
-        "500":
-          $ref: "#/components/responses/InternalError"
-
   /api/admin/categories:
     post:
       tags: [Admin categorías]
@@ -1071,6 +945,8 @@ paths:
                     error: La subcategoría solo puede quedar dentro de una categoría.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "409":
           description: Demasiados con el mismo nombre
           content:
@@ -1113,6 +989,8 @@ paths:
                     error: Una categoría no puede quedar dentro de sí misma.
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -1134,6 +1012,8 @@ paths:
           description: Borrada
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "409":
@@ -1192,6 +1072,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -1231,6 +1113,8 @@ paths:
                 $ref: "#/components/schemas/Error"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFound"
         "413":
@@ -1238,14 +1122,272 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/admin/login:
+    post:
+      tags: [Admin]
+      operationId: adminLogin
+      summary: Entrar como dueño o como cuenta
+      description: |
+        El dueño se compara con `ADMIN_USER` y `ADMIN_PASSWORD`.
+        Una cuenta se compara con el hash guardado. El token dura 7 días.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: Token firmado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [token, username, role]
+                properties:
+                  token:
+                    type: string
+                  username:
+                    type: string
+                  role:
+                    type: string
+                    enum: [owner, staff]
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          description: Usuario o contraseña incorrectos
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Usuario o contraseña incorrectos.
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+
+  /api/visit:
+    post:
+      tags: [Estadísticas]
+      operationId: recordVisit
+      summary: Contar una vista
+      description: Id anónimo de 8 a 64 caracteres (`A-Z`, `a-z`, `0-9`, `_`, `-`). No guarda IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visitor]
+              properties:
+                visitor:
+                  type: string
+      responses:
+        "204":
+          description: Contada
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+
+  /api/cart:
+    post:
+      tags: [Estadísticas]
+      operationId: recordCart
+      summary: Guardar el carrito estimado del navegador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visitor, items, total]
+              properties:
+                visitor:
+                  type: string
+                items:
+                  type: integer
+                  minimum: 0
+                total:
+                  type: integer
+                  format: int64
+                  minimum: 0
+      responses:
+        "204":
+          description: Guardado
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+
+  /api/admin/stats:
+    get:
+      tags: [Admin]
+      operationId: adminStats
+      summary: Resumen de hoy, 7 días y 30 días
+      description: Solo el dueño. Horario America/Bogota.
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Tres ventanas
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/audit:
+    get:
+      tags: [Admin]
+      operationId: adminAudit
+      summary: Cambios del catálogo
+      description: Solo el dueño. Página de 50.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+      responses:
+        "200":
+          description: Filas nuevas primero
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/staff:
+    get:
+      tags: [Admin]
+      operationId: adminListStaff
+      summary: Listar cuentas
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Cuentas, por usuario
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffAccount"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    post:
+      tags: [Admin]
+      operationId: adminCreateStaff
+      summary: Crear cuenta
+      description: El usuario es único y no puede ser el del dueño. Sin tope de cuentas.
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StaffWrite"
+      responses:
+        "201":
+          description: Creada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StaffAccount"
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          description: Usuario repetido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: Ese usuario ya existe.
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+
+  /api/admin/staff/{id}:
+    patch:
+      tags: [Admin]
+      operationId: adminUpdateStaff
+      summary: Cambiar la contraseña de una cuenta
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "204":
+          description: Actualizada
+        "400":
+          $ref: "#/components/responses/BadRequestBody"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          $ref: "#/components/responses/BodyTooLarge"
+    delete:
+      tags: [Admin]
+      operationId: adminDeleteStaff
+      summary: Borrar cuenta
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/StaffID"
+      responses:
+        "204":
+          description: Borrada
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
 components:
   securitySchemes:
     BearerAuth:
       type: http
       scheme: bearer
       description: |
-        El token es el valor literal de `ADMIN_PASSWORD` (no hay JWT).
-        Ejemplo: `Authorization: Bearer mi-clave`.
+        Token firmado con `ADMIN_PASSWORD`. No es la contraseña.
+        Lo devuelve `POST /api/admin/login`.
 
   parameters:
     CategorySlug:
@@ -1291,7 +1433,7 @@ components:
         format: int64
         minimum: 1
       example: 1
-    BrandID:
+    StaffID:
       name: id
       in: path
       required: true
@@ -1331,7 +1473,15 @@ components:
           example:
             error: No encontrado.
     Unauthorized:
-      description: Falta Bearer o no coincide con ADMIN_PASSWORD
+      description: Falta Bearer o el token no es válido
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: No autorizado.
+    Forbidden:
+      description: El token es de una cuenta y la ruta es solo del dueño
       content:
         application/json:
           schema:
@@ -1402,27 +1552,6 @@ components:
           type: string
           description: Mensaje en español para mostrar o registrar
 
-    Brand:
-      type: object
-      required: [id, name, slug]
-      properties:
-        id:
-          type: integer
-          format: int64
-        name:
-          type: string
-        slug:
-          type: string
-
-    BrandWrite:
-      type: object
-      required: [name]
-      properties:
-        name:
-          type: string
-          minLength: 1
-          maxLength: 120
-
     Category:
       type: object
       required: [id, name, slug, image, children]
@@ -1446,11 +1575,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Category"
-        brands:
-          type: array
-          description: Solo en raíces del listado. Marcas con productos activos en esa rama, por nombre.
-          items:
-            $ref: "#/components/schemas/Brand"
         price_min:
           type: integer
           format: int64
@@ -1512,11 +1636,9 @@ components:
           format: int64
           nullable: true
           description: Id de la subcategoría. Nulo solo en productos guardados antes de exigirla.
-        brand_id:
-          type: integer
-          format: int64
-          nullable: true
-          description: Marca. Nulo si el producto no tiene.
+        brand:
+          type: string
+          description: Nombre de la marca, o vacío. Entra en la búsqueda.
         name:
           type: string
         slug:
@@ -1576,11 +1698,10 @@ components:
           format: int64
           nullable: true
           description: Id de una subcategoría. Obligatorio al guardar.
-        brand_id:
-          type: integer
-          format: int64
-          nullable: true
-          description: Opcional. Null si el producto no tiene marca.
+        brand:
+          type: string
+          maxLength: 120
+          description: Opcional. Vacío si el producto no tiene marca.
         name:
           type: string
           minLength: 1
@@ -1700,6 +1821,9 @@ components:
             notes:
               type: string
               maxLength: 200
+        visitor:
+          type: string
+          description: Id anónimo del navegador. No identifica al cliente. Si el formato no sirve, se ignora.
 
     WhatsAppLink:
       type: object
@@ -1734,3 +1858,110 @@ components:
               price:
                 type: integer
                 format: int64
+
+    StaffAccount:
+      type: object
+      required: [id, username, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    StaffWrite:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          maxLength: 32
+        password:
+          type: string
+          maxLength: 72
+    AuditPage:
+      type: object
+      required: [items, total, page, page_size]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, actor, role, action, entity, label, created_at]
+            properties:
+              id:
+                type: integer
+                format: int64
+              actor:
+                type: string
+              role:
+                type: string
+              action:
+                type: string
+              entity:
+                type: string
+              entity_id:
+                type: integer
+                format: int64
+              label:
+                type: string
+              created_at:
+                type: string
+                format: date-time
+        total:
+          type: integer
+        page:
+          type: integer
+        page_size:
+          type: integer
+    AdminStats:
+      type: object
+      required: [windows]
+      properties:
+        windows:
+          type: array
+          items:
+            type: object
+            required: [label, views, visitors, carts, carts_without_order, orders, orders_total, orders_average, top_products]
+            properties:
+              label:
+                type: string
+              views:
+                type: integer
+              visitors:
+                type: integer
+              carts:
+                type: integer
+              carts_without_order:
+                type: integer
+              orders:
+                type: integer
+              orders_total:
+                type: integer
+                format: int64
+              orders_average:
+                type: integer
+                format: int64
+              cash:
+                type: integer
+              transfer:
+                type: integer
+              pickup:
+                type: integer
+              delivery:
+                type: integer
+              top_products:
+                type: array
+                items:
+                  type: object
+                  required: [name, qty, total]
+                  properties:
+                    name:
+                      type: string
+                    qty:
+                      type: integer
+                    total:
+                      type: integer
+                      format: int64

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart, type CartLine } from "@/components/cart/CartProvider";
+import { visitorID } from "@/lib/visitor";
 import { BackLink } from "@/components/catalog/BackButton";
 import { useToast } from "@/components/Toast";
 import {
@@ -109,6 +110,7 @@ export function Pedido() {
                 }
               : undefined,
           fulfillment: mode,
+          visitor: visitorID() || undefined,
           lines: lines.map((line) => ({
             product_id: line.id,
             quantity: line.qty,

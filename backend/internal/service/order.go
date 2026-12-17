@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"log"
 	"net/url"
 	"strconv"
 	"strings"
@@ -54,6 +55,22 @@ type OrderRequest struct {
 	Invoice      *OrderInvoice  `json:"invoice,omitempty"`
 	Fulfillment  string         `json:"fulfillment"`
 	Delivery     *OrderDelivery `json:"delivery,omitempty"`
+	Visitor      string         `json:"visitor,omitempty"`
+}
+
+type SavedLine struct {
+	ProductID int64  `json:"product_id"`
+	Name      string `json:"name"`
+	Qty       int    `json:"qty"`
+	UnitPrice int64  `json:"unit_price"`
+}
+
+type SavedOrder struct {
+	Total       int64       `json:"total"`
+	Payment     string      `json:"payment"`
+	Fulfillment string      `json:"fulfillment"`
+	Visitor     string      `json:"visitor,omitempty"`
+	Lines       []SavedLine `json:"lines"`
 }
 
 type Discrepancy struct {
@@ -72,10 +89,15 @@ func (e *DiscrepancyError) Error() string { return "El pedido cambió." }
 
 type Order struct {
 	store OrderStore
+	save  func(context.Context, SavedOrder) error
 }
 
 func NewOrder(store OrderStore) *Order {
 	return &Order{store: store}
+}
+
+func (s *Order) SaveWith(save func(context.Context, SavedOrder) error) {
+	s.save = save
 }
 
 type builtLine struct {
@@ -169,7 +191,33 @@ func (s *Order) Build(ctx context.Context, in OrderRequest) (string, error) {
 	if err := checkPayment(in, total); err != nil {
 		return "", err
 	}
+	if s.save != nil {
+		if err := s.save(ctx, savedFrom(lines, in, total)); err != nil {
+			log.Printf("pedido: %v", err)
+		}
+	}
 	return whatsappURL(orderText(lines, in, total)), nil
+}
+
+func savedFrom(lines []builtLine, in OrderRequest, total int64) SavedOrder {
+	rec := SavedOrder{
+		Total:       total,
+		Payment:     in.Payment,
+		Fulfillment: in.Fulfillment,
+		Lines:       make([]SavedLine, 0, len(lines)),
+	}
+	if visitorOK(in.Visitor) {
+		rec.Visitor = in.Visitor
+	}
+	for _, line := range lines {
+		rec.Lines = append(rec.Lines, SavedLine{
+			ProductID: line.id,
+			Name:      line.product.Name,
+			Qty:       line.qty,
+			UnitPrice: tierPrice(line.product, line.groupQty),
+		})
+	}
+	return rec
 }
 
 func aggregate(in []OrderLine) ([]builtLine, error) {

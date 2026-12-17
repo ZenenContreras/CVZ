@@ -1,19 +1,18 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { apiURL } from "@/lib/api";
 
 const cookieName = "cvz_admin";
 
-function adminUser() {
-  return process.env.ADMIN_USER ?? "";
-}
+export type Actor = {
+  token: string;
+  username: string;
+  role: "owner" | "staff";
+};
 
 function adminPassword() {
   return process.env.ADMIN_PASSWORD ?? "";
-}
-
-function sign(user: string, password: string) {
-  return createHmac("sha256", `${user}\0${password}`).update("cvz-admin").digest("base64url");
 }
 
 function same(a: string, b: string) {
@@ -23,20 +22,58 @@ function same(a: string, b: string) {
   return timingSafeEqual(left, right);
 }
 
+function readToken(token: string): Actor | null {
+  const secret = adminPassword();
+  if (!secret || !token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 4 || (parts[1] !== "owner" && parts[1] !== "staff")) return null;
+  const payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
+  const expected = createHmac("sha256", secret).update(payload).digest("base64url");
+  if (!same(parts[3], expected)) return null;
+  const exp = Number(parts[2]);
+  if (!Number.isInteger(exp) || exp < Math.floor(Date.now() / 1000)) return null;
+  const username = Buffer.from(parts[0], "base64url").toString("utf8");
+  if (!username) return null;
+  return { token, username, role: parts[1] };
+}
+
+export async function hasSession() {
+  return readToken((await cookies()).get(cookieName)?.value ?? "") != null;
+}
+
+export async function requireActor() {
+  const actor = readToken((await cookies()).get(cookieName)?.value ?? "");
+  if (!actor) redirect("/admin/login");
+  return actor;
+}
+
 export async function requireAdmin() {
-  const user = adminUser();
-  const password = adminPassword();
-  const got = (await cookies()).get(cookieName)?.value ?? "";
-  if (!user || !password || !same(got, sign(user, password))) redirect("/admin/login");
-  return password;
+  return (await requireActor()).token;
+}
+
+export async function requireOwner() {
+  const actor = await requireActor();
+  if (actor.role !== "owner") redirect("/admin/productos");
+  return actor;
 }
 
 export async function startSession(username: string, password: string) {
-  const expectedUser = adminUser();
-  const expectedPassword = adminPassword();
-  if (!expectedUser || !expectedPassword) return false;
-  if (!same(username, expectedUser) || !same(password, expectedPassword)) return false;
-  (await cookies()).set(cookieName, sign(expectedUser, expectedPassword), {
+  let res: Response;
+  try {
+    res = await fetch(apiURL("/api/admin/login"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password }),
+      cache: "no-store",
+    });
+  } catch {
+    return null;
+  }
+  if (!res.ok) return null;
+  const data = (await res.json()) as { token?: string };
+  const actor = readToken(data.token ?? "");
+  if (!actor) return null;
+  (await cookies()).set(cookieName, actor.token, {
     httpOnly: true,
     sameSite: "lax",
     // shortcut: sin Secure porque el sitio local es HTTP; ponerlo en true cuando haya HTTPS.
@@ -44,7 +81,7 @@ export async function startSession(username: string, password: string) {
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });
-  return true;
+  return actor;
 }
 
 export async function endSession() {

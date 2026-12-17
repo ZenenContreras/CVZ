@@ -36,18 +36,13 @@ type AdminStore interface {
 	DeleteVariant(ctx context.Context, productID, variantID int64) error
 	DeleteProduct(ctx context.Context, id int64) error
 	SetVariantImage(ctx context.Context, variantID int64, path string) error
-	ListBrands(ctx context.Context) ([]model.Brand, error)
-	BrandByID(ctx context.Context, id int64) (model.Brand, error)
-	InsertBrand(ctx context.Context, name, slug string) (model.Brand, error)
-	UpdateBrand(ctx context.Context, id int64, name string) error
-	CountProductsWithBrand(ctx context.Context, id int64) (int, error)
-	DeleteBrand(ctx context.Context, id int64) error
 }
 
 type Admin struct {
 	store  AdminStore
 	images string
 	cache  *cache.Cache
+	audit  AuditLog
 }
 
 func NewAdmin(store AdminStore, images string, c *cache.Cache) *Admin {
@@ -77,6 +72,7 @@ func (s *Admin) CreateCategory(ctx context.Context, name string, parentID *int64
 		return model.Category{}, mapCategory(err)
 	}
 	s.dropCategories(ctx, saved.ParentID)
+	s.note(ctx, "creó", categoryKind(saved.ParentID), saved.ID, saved.Name)
 	return saved, nil
 }
 
@@ -104,6 +100,7 @@ func (s *Admin) UpdateCategory(ctx context.Context, id int64, name string, paren
 		return mapCategory(err)
 	}
 	s.dropCategories(ctx, old.ParentID, parentID)
+	s.note(ctx, "editó", categoryKind(parentID), id, name)
 	return nil
 }
 
@@ -127,6 +124,7 @@ func (s *Admin) SaveCategoryImage(ctx context.Context, id int64, r io.Reader) (s
 		return "", err
 	}
 	s.dropCategories(ctx, cat.ParentID)
+	s.note(ctx, "editó", "foto", id, cat.Name)
 	return public, nil
 }
 
@@ -141,6 +139,9 @@ func (s *Admin) MoveCategory(ctx context.Context, id int64, dir int) error {
 		return mapCategory(err)
 	}
 	s.dropCategories(ctx)
+	if cat, err := s.store.CategoryByID(ctx, id); err == nil {
+		s.note(ctx, "editó", "categoría", id, cat.Name)
+	}
 	return nil
 }
 
@@ -192,6 +193,7 @@ func (s *Admin) DeleteCategory(ctx context.Context, id int64) error {
 	}
 	s.removeImageStem(fmt.Sprintf("c%d", id))
 	s.dropCategories(ctx, old.ParentID)
+	s.note(ctx, "borró", categoryKind(old.ParentID), id, old.Name)
 	return nil
 }
 
@@ -211,6 +213,7 @@ func (s *Admin) CreateProduct(ctx context.Context, in model.Product) (model.Prod
 		return model.Product{}, mapWrite(err)
 	}
 	s.afterProduct(ctx, model.Product{}, saved)
+	s.note(ctx, "creó", "producto", saved.ID, labeled(saved.Code, saved.Name))
 	return saved, nil
 }
 
@@ -231,7 +234,15 @@ func (s *Admin) UpdateProduct(ctx context.Context, in model.Product) (model.Prod
 		return model.Product{}, mapWrite(err)
 	}
 	s.afterProduct(ctx, old, saved)
+	s.note(ctx, "editó", "producto", saved.ID, labeled(saved.Code, saved.Name))
 	return saved, nil
+}
+
+func (s *Admin) Category(ctx context.Context, id int64) (model.Category, error) {
+	if id < 1 {
+		return model.Category{}, model.ErrNotFound
+	}
+	return s.store.CategoryByID(ctx, id)
 }
 
 func (s *Admin) Product(ctx context.Context, id int64) (model.Product, error) {
@@ -263,7 +274,8 @@ func (s *Admin) CreateVariant(ctx context.Context, productID int64, name string)
 	if name == "" {
 		return model.ProductVariant{}, &model.StatusError{Status: 400, Msg: "La variación es obligatoria."}
 	}
-	if _, err := s.store.ProductByID(ctx, productID); err != nil {
+	product, err := s.store.ProductByID(ctx, productID)
+	if err != nil {
 		return model.ProductVariant{}, err
 	}
 	saved, err := s.store.InsertVariant(ctx, productID, name)
@@ -274,6 +286,7 @@ func (s *Admin) CreateVariant(ctx context.Context, productID int64, name string)
 		return model.ProductVariant{}, err
 	}
 	s.bumpProduct(ctx, productID)
+	s.note(ctx, "creó", "variación", saved.ID, labeled(product.Code, name))
 	return saved, nil
 }
 
@@ -296,6 +309,11 @@ func (s *Admin) UpdateVariant(ctx context.Context, productID, variantID int64, n
 		return model.ProductVariant{}, err
 	}
 	s.bumpProduct(ctx, productID)
+	code := ""
+	if product, err := s.store.ProductByID(ctx, productID); err == nil {
+		code = product.Code
+	}
+	s.note(ctx, "editó", "variación", variantID, labeled(code, name))
 	return saved, nil
 }
 
@@ -303,11 +321,20 @@ func (s *Admin) DeleteVariant(ctx context.Context, productID, variantID int64) e
 	if productID < 1 || variantID < 1 {
 		return model.ErrNotFound
 	}
+	variant, err := s.store.VariantByID(ctx, productID, variantID)
+	if err != nil {
+		return err
+	}
 	if err := s.store.DeleteVariant(ctx, productID, variantID); err != nil {
 		return err
 	}
 	s.removeImageStem(fmt.Sprintf("v%d", variantID))
 	s.bumpProduct(ctx, productID)
+	code := ""
+	if product, err := s.store.ProductByID(ctx, productID); err == nil {
+		code = product.Code
+	}
+	s.note(ctx, "borró", "variación", variantID, labeled(code, variant.Name))
 	return nil
 }
 
@@ -331,6 +358,7 @@ func (s *Admin) DeleteProduct(ctx context.Context, id int64) error {
 		s.removeImageStem(fmt.Sprintf("v%d", v.ID))
 	}
 	s.afterProduct(ctx, old, model.Product{})
+	s.note(ctx, "borró", "producto", id, labeled(old.Code, old.Name))
 	return nil
 }
 
@@ -402,79 +430,6 @@ func cleanName(name string) (string, error) {
 	return name, nil
 }
 
-func (s *Admin) Brands(ctx context.Context) ([]model.Brand, error) {
-	items, err := s.store.ListBrands(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if items == nil {
-		items = []model.Brand{}
-	}
-	return items, nil
-}
-
-func (s *Admin) CreateBrand(ctx context.Context, name string) (model.Brand, error) {
-	name, err := cleanName(name)
-	if err != nil {
-		return model.Brand{}, err
-	}
-	var saved model.Brand
-	err = trySlugs(slugify(name), func(slug string) error {
-		var insertErr error
-		saved, insertErr = s.store.InsertBrand(ctx, name, slug)
-		return insertErr
-	})
-	if err != nil {
-		return model.Brand{}, err
-	}
-	s.dropCategories(ctx)
-	return saved, nil
-}
-
-func (s *Admin) UpdateBrand(ctx context.Context, id int64, name string) error {
-	name, err := cleanName(name)
-	if err != nil {
-		return err
-	}
-	if id < 1 {
-		return model.ErrNotFound
-	}
-	if err := s.store.UpdateBrand(ctx, id, name); err != nil {
-		return err
-	}
-	s.dropCategories(ctx)
-	return nil
-}
-
-func (s *Admin) DeleteBrand(ctx context.Context, id int64) error {
-	if id < 1 {
-		return model.ErrNotFound
-	}
-	n, err := s.store.CountProductsWithBrand(ctx, id)
-	if err != nil {
-		return err
-	}
-	if n > 0 {
-		return brandInUse()
-	}
-	err = s.store.DeleteBrand(ctx, id)
-	if isForeignKey(err) {
-		return brandInUse()
-	}
-	if err != nil {
-		return err
-	}
-	s.dropCategories(ctx)
-	return nil
-}
-
-func brandInUse() error {
-	return &model.StatusError{
-		Status: 409,
-		Msg:    "Esa marca tiene productos. Quítala de esos productos antes de eliminarla.",
-	}
-}
-
 func (s *Admin) dropCategories(ctx context.Context, parents ...*int64) {
 	if s.cache == nil {
 		return
@@ -540,7 +495,7 @@ func listingChanged(old, saved model.Product) bool {
 	if old.Name != saved.Name || old.Price != saved.Price || old.Available != saved.Available || old.Active != saved.Active || old.Code != saved.Code || old.MinQty != saved.MinQty || old.Image != saved.Image || old.VariantLabel != saved.VariantLabel {
 		return true
 	}
-	return !sameInt64(old.CategoryID, saved.CategoryID) || !sameInt64(old.BrandID, saved.BrandID) || !sameInt64(old.Price6, saved.Price6) || !sameInt64(old.Price12, saved.Price12)
+	return !sameInt64(old.CategoryID, saved.CategoryID) || old.Brand != saved.Brand || !sameInt64(old.Price6, saved.Price6) || !sameInt64(old.Price12, saved.Price12)
 }
 
 func sameInt64(a, b *int64) bool {
@@ -609,16 +564,28 @@ func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Produ
 	if err != nil {
 		return model.Product{}, err
 	}
-	in.BrandID = normalizeBrand(in.BrandID)
-	if in.BrandID != nil {
-		if _, lookupErr := s.store.BrandByID(ctx, *in.BrandID); lookupErr != nil {
-			if errors.Is(lookupErr, model.ErrNotFound) {
-				return model.Product{}, &model.StatusError{Status: 400, Msg: "La marca no existe."}
-			}
-			return model.Product{}, lookupErr
-		}
+	brand, err := cleanBrand(in.Brand)
+	if err != nil {
+		return model.Product{}, err
 	}
+	in.Brand = brand
 	return in, nil
+}
+
+func cleanBrand(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if utf8.RuneCountInString(name) > 120 {
+		return "", &model.StatusError{Status: 400, Msg: "La marca debe tener hasta 120 caracteres."}
+	}
+	return name, nil
+}
+
+func labeled(code, name string) string {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return name
+	}
+	return code + " · " + name
 }
 
 func placeCategory(id, parentID *int64, found bool, childCount int, name string) (*int64, error) {

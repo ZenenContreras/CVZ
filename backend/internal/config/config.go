@@ -9,6 +9,7 @@ import (
 type Config struct {
 	DatabaseURL   string
 	Port          string
+	AdminUser     string
 	AdminPassword string
 	ImagesDir     string
 	RedisURL      string
@@ -30,6 +31,7 @@ func Load() (Config, error) {
 	return Config{
 		DatabaseURL:   url,
 		Port:          port,
+		AdminUser:     os.Getenv("ADMIN_USER"),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),
 		ImagesDir:     dir,
 		RedisURL:      strings.TrimSpace(os.Getenv("REDIS_URL")),

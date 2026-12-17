@@ -144,19 +144,6 @@ func (baseStore) DeleteProduct(context.Context, int64) error        { return nil
 func (baseStore) SetVariantImage(context.Context, int64, string) error {
 	return nil
 }
-func (baseStore) ListBrands(context.Context) ([]model.Brand, error) { return nil, nil }
-func (baseStore) BrandByID(context.Context, int64) (model.Brand, error) {
-	return model.Brand{}, nil
-}
-func (baseStore) InsertBrand(context.Context, string, string) (model.Brand, error) {
-	return model.Brand{}, nil
-}
-func (baseStore) UpdateBrand(context.Context, int64, string) error { return nil }
-func (baseStore) CountProductsWithBrand(context.Context, int64) (int, error) {
-	return 0, nil
-}
-func (baseStore) DeleteBrand(context.Context, int64) error { return nil }
-
 func hasAll(got []string, want ...string) bool {
 	seen := map[string]struct{}{}
 	for _, key := range got {

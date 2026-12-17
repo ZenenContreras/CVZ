@@ -7,13 +7,15 @@ import { CountedField } from "@/components/admin/CountedField";
 import { SubmitWhenDirty } from "@/components/admin/SubmitWhenDirty";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createCategory, deleteCategory, moveCategory, updateCategory, uploadCategoryImage } from "@/lib/admin";
+import { requireOwner } from "@/lib/admin-session";
 import { getCategories } from "@/lib/api";
 
-export default function CategoriesPage({
+export default async function CategoriesPage({
   searchParams,
 }: {
   searchParams: Promise<{ eliminar?: string; seguro?: string }>;
 }) {
+  await requireOwner();
   return (
     <UnsavedGuard>
       <section>

@@ -53,6 +53,9 @@ func (s *Admin) SaveImage(ctx context.Context, id int64, r io.Reader) (string, e
 		return "", err
 	}
 	s.bumpProduct(ctx, id)
+	if product, err := s.store.ProductByID(ctx, id); err == nil {
+		s.note(ctx, "editó", "foto", id, labeled(product.Code, product.Name))
+	}
 	return public, nil
 }
 
@@ -60,7 +63,8 @@ func (s *Admin) SaveVariantImage(ctx context.Context, productID, variantID int64
 	if productID < 1 || variantID < 1 {
 		return "", model.ErrNotFound
 	}
-	if _, err := s.store.VariantByID(ctx, productID, variantID); err != nil {
+	variant, err := s.store.VariantByID(ctx, productID, variantID)
+	if err != nil {
 		return "", err
 	}
 	public, final, err := s.writeImageFile(fmt.Sprintf("v%d", variantID), r)
@@ -72,6 +76,11 @@ func (s *Admin) SaveVariantImage(ctx context.Context, productID, variantID int64
 		return "", err
 	}
 	s.bumpProduct(ctx, productID)
+	label := variant.Name
+	if product, err := s.store.ProductByID(ctx, productID); err == nil {
+		label = labeled(product.Code, variant.Name)
+	}
+	s.note(ctx, "editó", "foto", variantID, label)
 	return public, nil
 }
 
@@ -84,6 +93,9 @@ func (s *Admin) ClearProductImage(ctx context.Context, id int64) error {
 	}
 	s.removeImageStem(fmt.Sprintf("%d", id))
 	s.bumpProduct(ctx, id)
+	if product, err := s.store.ProductByID(ctx, id); err == nil {
+		s.note(ctx, "editó", "foto", id, labeled(product.Code, product.Name))
+	}
 	return nil
 }
 
@@ -91,7 +103,8 @@ func (s *Admin) ClearVariantImage(ctx context.Context, productID, variantID int6
 	if productID < 1 || variantID < 1 {
 		return model.ErrNotFound
 	}
-	if _, err := s.store.VariantByID(ctx, productID, variantID); err != nil {
+	variant, err := s.store.VariantByID(ctx, productID, variantID)
+	if err != nil {
 		return err
 	}
 	if err := s.store.SetVariantImage(ctx, variantID, ""); err != nil {
@@ -99,6 +112,11 @@ func (s *Admin) ClearVariantImage(ctx context.Context, productID, variantID int6
 	}
 	s.removeImageStem(fmt.Sprintf("v%d", variantID))
 	s.bumpProduct(ctx, productID)
+	label := variant.Name
+	if product, err := s.store.ProductByID(ctx, productID); err == nil {
+		label = labeled(product.Code, variant.Name)
+	}
+	s.note(ctx, "editó", "foto", variantID, label)
 	return nil
 }
 

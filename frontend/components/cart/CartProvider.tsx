@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useState, useSyncExternalStore, t
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatCOP, orderTotal } from "@/lib/order";
+import { visitorID } from "@/lib/visitor";
 
 export type CartLine = {
   id: number;
@@ -69,6 +70,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const ready = useSyncExternalStore(subscribe, getBooted, getServerBooted);
   const lines = parse(raw);
+
+  useEffect(() => {
+    if (!ready || window.location.pathname.startsWith("/admin")) return;
+    const handle = window.setTimeout(() => {
+      if (window.location.pathname.startsWith("/admin")) return;
+      const visitor = visitorID();
+      const current = parse(raw);
+      if (!visitor) return;
+      const items = current.reduce((sum, line) => sum + line.qty, 0);
+      fetch("/api/cart", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ visitor, items, total: orderTotal(current) }),
+      }).catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(handle);
+  }, [ready, raw]);
 
   useEffect(() => {
     memory = readStorage();

@@ -63,7 +63,6 @@ func (h *Catalog) listProducts(w http.ResponseWriter, r *http.Request) {
 		r.Context(),
 		r.URL.Query().Get("category"),
 		r.URL.Query().Get("q"),
-		r.URL.Query().Get("brand"),
 		minPrice,
 		maxPrice,
 		queryInt(r, "page", 1),

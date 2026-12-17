@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { logout } from "@/lib/admin";
-import { requireAdmin } from "@/lib/admin-session";
+import { requireActor } from "@/lib/admin-session";
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -20,22 +20,29 @@ export default function PanelLayout({ children }: { children: React.ReactNode })
 }
 
 async function Panel({ children }: { children: React.ReactNode }) {
-  await requireAdmin();
+  const actor = await requireActor();
+  const links =
+    actor.role === "owner"
+      ? [
+          ["/admin", "Resumen"],
+          ["/admin/actividad", "Actividad"],
+          ["/admin/cuentas", "Cuentas"],
+          ["/admin/productos", "Productos"],
+          ["/admin/categorias", "Categorías"],
+          ["/admin/subcategorias", "Subcategorías"],
+        ]
+      : [
+          ["/admin/productos", "Productos"],
+          ["/admin/subcategorias", "Subcategorías"],
+        ];
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <nav aria-label="Administrador" className="mb-8 flex flex-wrap items-center gap-4 text-sm">
-        <Link href="/admin/productos" className="hover:underline">
-          Productos
-        </Link>
-        <Link href="/admin/categorias" className="hover:underline">
-          Categorías
-        </Link>
-        <Link href="/admin/marcas" className="hover:underline">
-          Marcas
-        </Link>
-        <Link href="/admin/subcategorias" className="hover:underline">
-          Subcategorías
-        </Link>
+        {links.map(([href, label]) => (
+          <Link key={href} href={href} className="hover:underline">
+            {label}
+          </Link>
+        ))}
         <form action={logout}>
           <button type="submit" className="hover:underline">
             Salir

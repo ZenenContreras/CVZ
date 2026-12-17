@@ -1,9 +1,3 @@
-export type Brand = {
-  id: number;
-  name: string;
-  slug: string;
-};
-
 export type Category = {
   id: number;
   parent_id?: number;
@@ -11,7 +5,6 @@ export type Category = {
   slug: string;
   image: string;
   children: Category[];
-  brands?: Brand[];
   price_min?: number;
   price_max?: number;
 };
@@ -26,7 +19,7 @@ export type ProductVariant = {
 export type Product = {
   id: number;
   category_id: number | null;
-  brand_id: number | null;
+  brand: string;
   name: string;
   slug: string;
   description: string;
@@ -89,7 +82,6 @@ export function intFrom(value: string | string[] | undefined) {
 export function getProducts(
   opts: {
     category?: string;
-    brand?: string;
     page?: number;
     pageSize?: number;
     q?: string;
@@ -99,7 +91,6 @@ export function getProducts(
 ) {
   const q = new URLSearchParams();
   if (opts.category) q.set("category", opts.category);
-  if (opts.brand) q.set("brand", opts.brand);
   if (opts.q) q.set("q", opts.q);
   if (opts.minPrice !== undefined) q.set("min_price", String(opts.minPrice));
   if (opts.maxPrice !== undefined) q.set("max_price", String(opts.maxPrice));

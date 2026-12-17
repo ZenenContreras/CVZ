@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { Fraunces, Geist } from "next/font/google";
+import { VisitBeacon } from "@/components/VisitBeacon";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
 import { CartSync } from "@/components/cart/CartSync";
 import { ShopSearch } from "@/components/catalog/ShopSearch";
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <ToastProvider>
             <Suspense fallback={null}>
               <CartSync />
+              <VisitBeacon />
             </Suspense>
             <Header />
             <ShopSearch />

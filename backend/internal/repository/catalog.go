@@ -14,6 +14,8 @@ import (
 var _ service.CatalogStore = (*Catalog)(nil)
 var _ service.AdminStore = (*Catalog)(nil)
 var _ service.OrderStore = (*Catalog)(nil)
+var _ service.PanelStore = (*Catalog)(nil)
+var _ service.AuditLog = (*Catalog)(nil)
 
 type Catalog struct {
 	pool *pgxpool.Pool
@@ -105,15 +107,14 @@ func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.
 	return out, rows.Err()
 }
 
-func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern, brandSlug string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
+func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
-	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name) y unaccent(description).
+	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name), unaccent(description) y unaccent(brand).
 	const match = `p.active
 		AND ($1 = '' OR p.category_id IN (SELECT id FROM branch))
-		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\')
+		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.brand) ILIKE unaccent($3) ESCAPE '\')
 		AND ($4::bigint IS NULL OR p.price >= $4)
-		AND ($5::bigint IS NULL OR p.price <= $5)
-		AND ($6 = '' OR p.brand_id = (SELECT id FROM brands WHERE slug = $6))`
+		AND ($5::bigint IS NULL OR p.price <= $5)`
 	var total int
 	err := r.pool.QueryRow(ctx, `
 		WITH RECURSIVE branch AS (
@@ -122,7 +123,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
 		SELECT count(*) FROM products p
-		WHERE `+match, categorySlug, query, pattern, minPrice, maxPrice, brandSlug).Scan(&total)
+		WHERE `+match, categorySlug, query, pattern, minPrice, maxPrice).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -133,7 +134,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			UNION ALL
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
-		SELECT p.id, p.category_id, p.brand_id, p.name, p.slug, p.description, p.price, p.price_6, p.price_12, p.available, p.active, p.code, p.variant_label,
+		SELECT p.id, p.category_id, p.brand, p.name, p.slug, p.description, p.price, p.price_6, p.price_12, p.available, p.active, p.code, p.variant_label,
 			CASE
 				WHEN p.image <> '' THEN p.image
 				ELSE COALESCE((
@@ -147,8 +148,8 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 		FROM products p
 		WHERE `+match+`
 		ORDER BY ($2 <> '' AND lower(p.code) = lower($2)) DESC, p.id
-		LIMIT $7 OFFSET $8
-	`, categorySlug, query, pattern, minPrice, maxPrice, brandSlug, limit, offset)
+		LIMIT $6 OFFSET $7
+	`, categorySlug, query, pattern, minPrice, maxPrice, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -167,7 +168,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 
 func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 		WHERE slug = $1 AND active
 	`, slug))
@@ -179,104 +180,14 @@ func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product
 
 func scanProduct(row scanner) (model.Product, error) {
 	var p model.Product
-	err := row.Scan(&p.ID, &p.CategoryID, &p.BrandID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty)
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty)
 	return p, err
 }
 
 func scanListedProduct(row scanner) (model.Product, error) {
 	var p model.Product
-	err := row.Scan(&p.ID, &p.CategoryID, &p.BrandID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &p.HasVariants)
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &p.HasVariants)
 	return p, err
-}
-
-func (r *Catalog) ActiveBrandsByRoot(ctx context.Context) (map[int64][]model.Brand, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT CASE WHEN c.parent_id IS NULL THEN c.id ELSE c.parent_id END,
-			b.id, b.name, b.slug
-		FROM products p
-		JOIN brands b ON b.id = p.brand_id
-		JOIN categories c ON c.id = p.category_id
-		WHERE p.active
-		GROUP BY 1, b.id
-		ORDER BY b.name, b.id
-	`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := map[int64][]model.Brand{}
-	for rows.Next() {
-		var rootID int64
-		var b model.Brand
-		if err := rows.Scan(&rootID, &b.ID, &b.Name, &b.Slug); err != nil {
-			return nil, err
-		}
-		out[rootID] = append(out[rootID], b)
-	}
-	return out, rows.Err()
-}
-
-func (r *Catalog) ListBrands(ctx context.Context) ([]model.Brand, error) {
-	rows, err := r.pool.Query(ctx, `SELECT id, name, slug FROM brands ORDER BY name, id`)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []model.Brand{}
-	for rows.Next() {
-		var b model.Brand
-		if err := rows.Scan(&b.ID, &b.Name, &b.Slug); err != nil {
-			return nil, err
-		}
-		out = append(out, b)
-	}
-	return out, rows.Err()
-}
-
-func (r *Catalog) BrandByID(ctx context.Context, id int64) (model.Brand, error) {
-	var b model.Brand
-	err := r.pool.QueryRow(ctx, `SELECT id, name, slug FROM brands WHERE id = $1`, id).Scan(&b.ID, &b.Name, &b.Slug)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return model.Brand{}, model.ErrNotFound
-	}
-	return b, err
-}
-
-func (r *Catalog) InsertBrand(ctx context.Context, name, slug string) (model.Brand, error) {
-	var b model.Brand
-	err := r.pool.QueryRow(ctx, `
-		INSERT INTO brands (name, slug) VALUES ($1, $2)
-		RETURNING id, name, slug
-	`, name, slug).Scan(&b.ID, &b.Name, &b.Slug)
-	return b, err
-}
-
-func (r *Catalog) UpdateBrand(ctx context.Context, id int64, name string) error {
-	tag, err := r.pool.Exec(ctx, `UPDATE brands SET name = $2 WHERE id = $1`, id, name)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return model.ErrNotFound
-	}
-	return nil
-}
-
-func (r *Catalog) CountProductsWithBrand(ctx context.Context, id int64) (int, error) {
-	var n int
-	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products WHERE brand_id = $1`, id).Scan(&n)
-	return n, err
-}
-
-func (r *Catalog) DeleteBrand(ctx context.Context, id int64) error {
-	tag, err := r.pool.Exec(ctx, `DELETE FROM brands WHERE id = $1`, id)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return model.ErrNotFound
-	}
-	return nil
 }
 
 func (r *Catalog) CountProductsInCategory(ctx context.Context, id int64) (int, error) {
@@ -388,19 +299,19 @@ func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string, par
 
 func (r *Catalog) InsertProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	return scanProduct(r.pool.QueryRow(ctx, `
-		INSERT INTO products (category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, min_qty)
+		INSERT INTO products (category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, min_qty)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-		RETURNING id, category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
-	`, p.CategoryID, p.BrandID, p.Name, p.Slug, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
+		RETURNING id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+	`, p.CategoryID, p.Brand, p.Name, p.Slug, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
 }
 
 func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	out, err := scanProduct(r.pool.QueryRow(ctx, `
 		UPDATE products
-		SET category_id = $2, brand_id = $3, name = $4, description = $5, price = $6, price_6 = $7, price_12 = $8, available = $9, active = $10, code = $11, variant_label = $12, min_qty = $13
+		SET category_id = $2, brand = $3, name = $4, description = $5, price = $6, price_6 = $7, price_12 = $8, available = $9, active = $10, code = $11, variant_label = $12, min_qty = $13
 		WHERE id = $1
-		RETURNING id, category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
-	`, p.ID, p.CategoryID, p.BrandID, p.Name, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
+		RETURNING id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+	`, p.ID, p.CategoryID, p.Brand, p.Name, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Product{}, model.ErrNotFound
 	}
@@ -409,7 +320,7 @@ func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Pro
 
 func (r *Catalog) ProductByID(ctx context.Context, id int64) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 		WHERE id = $1
 	`, id))
@@ -436,7 +347,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 	}
 
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, category_id, brand_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 	`+where+`
 		ORDER BY ($3 <> '' AND lower(code) = lower($3)) DESC, id DESC
@@ -573,7 +484,7 @@ func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Pr
 		return []model.Product{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT p.id, p.category_id, p.brand_id, p.name, p.slug, p.description, p.price, p.price_6, p.price_12,
+		SELECT p.id, p.category_id, p.brand, p.name, p.slug, p.description, p.price, p.price_6, p.price_12,
 			p.available, p.active, p.code, p.variant_label, p.image, p.min_qty,
 			COALESCE((
 				SELECT json_agg(json_build_object(
@@ -593,7 +504,7 @@ func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Pr
 	for rows.Next() {
 		var p model.Product
 		var variants string
-		if err := rows.Scan(&p.ID, &p.CategoryID, &p.BrandID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &variants); err != nil {
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &variants); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(variants), &p.Variants); err != nil {
