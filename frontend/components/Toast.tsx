@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useCart } from "@/components/cart/CartProvider";
+import { useCart, useOnAdminHost } from "@/components/cart/CartProvider";
 
 type Tone = "ok" | "error";
 
@@ -58,13 +58,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 export function ToastDock() {
   const { items, dismiss } = useToastAPI();
   const path = usePathname() ?? "";
+  const onAdminHost = useOnAdminHost();
   const { count } = useCart();
   const [shown, setShown] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShown(true);
   }, []);
-  const bar = shown && count > 0 && !path.startsWith("/admin") && !path.startsWith("/pedido");
+  const bar = shown && count > 0 && !onAdminHost && !path.startsWith("/admin") && !path.startsWith("/pedido");
 
   return (
     <div

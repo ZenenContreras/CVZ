@@ -8,6 +8,7 @@ import { VariantManager } from "@/components/admin/VariantManager";
 import { saveProduct } from "@/lib/admin";
 import { getAdminProduct } from "@/lib/admin-api";
 import { getCategories } from "@/lib/api";
+import { adminHref } from "@/lib/admin-session";
 
 export default function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
   return (
@@ -29,7 +30,7 @@ async function EditProduct({ params }: { params: Promise<{ id: string }> }) {
         <VariantManager productID={product.id} variants={product.variants ?? []} />
       </UnsavedGuard>
       <p className="mt-6">
-        <Link href="/admin/productos" className="text-sm hover:underline">
+        <Link href={await adminHref("/admin/productos")} className="text-sm hover:underline">
           Volver a productos
         </Link>
       </p>

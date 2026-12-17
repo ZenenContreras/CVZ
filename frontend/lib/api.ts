@@ -43,7 +43,7 @@ export type ProductPage = {
 };
 
 export function apiURL(path: string) {
-  const base = process.env.API_URL ?? "http://localhost:8080";
+  const base = process.env["API_URL"] ?? "http://localhost:8080";
   return `${base}${path}`;
 }
 

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductFilters } from "@/components/admin/ProductFilters";
@@ -8,17 +9,19 @@ import { deleteProduct } from "@/lib/admin";
 import { formatCOP, getCategories, pageFrom, textFrom } from "@/lib/api";
 import { getAdminProducts } from "@/lib/admin-api";
 import { flatCategories } from "@/lib/categories";
+import { publicAdminPath } from "@/lib/admin-path";
 
-export default function ProductsPage({
+export default async function ProductsPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string; categoria?: string; q?: string; eliminar?: string; seguro?: string }>;
 }) {
+  const nuevo = publicAdminPath((await headers()).get("host") ?? "", "/admin/productos/nuevo");
   return (
     <section>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1 className="text-2xl font-semibold">Productos</h1>
-        <Link href="/admin/productos/nuevo" className="rounded bg-stone-900 px-4 py-2 text-white">
+        <Link href={nuevo} className="rounded bg-stone-900 px-4 py-2 text-white">
           Nuevo producto
         </Link>
       </div>
@@ -73,6 +76,8 @@ async function ProductList({
   ]);
   const flat = flatCategories(categories);
   const names = new Map(flat.map((category) => [category.id, category.label]));
+  const host = (await headers()).get("host") ?? "";
+  const base = publicAdminPath(host, "/admin/productos");
 
   return (
     <>
@@ -95,7 +100,7 @@ async function ProductList({
               </div>
               <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1">
                 <Link
-                  href={`/admin/productos/${product.id}`}
+                  href={publicAdminPath(host, `/admin/productos/${product.id}`)}
                   className="inline-flex h-10 items-center text-sm hover:underline"
                 >
                   Editar
@@ -110,7 +115,7 @@ async function ProductList({
                     <button type="submit" className="inline-flex h-10 items-center text-red-800 hover:underline">
                       Sí, borrarlo
                     </button>
-                    <Link href={listHref(list)} scroll={false} className="inline-flex h-10 items-center hover:underline">
+                    <Link href={listHref(base, list)} scroll={false} className="inline-flex h-10 items-center hover:underline">
                       Cancelar
                     </Link>
                   </ActionForm>
@@ -118,19 +123,19 @@ async function ProductList({
                   <p className="flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
                     <span>¿Estás seguro de borrarlo?</span>
                     <Link
-                      href={listHref(list, { eliminar: String(product.id), seguro: true })}
+                      href={listHref(base, list, { eliminar: String(product.id), seguro: true })}
                       scroll={false}
                       className="inline-flex h-10 items-center text-red-800 hover:underline"
                     >
                       Sí, estoy seguro
                     </Link>
-                    <Link href={listHref(list)} scroll={false} className="inline-flex h-10 items-center hover:underline">
+                    <Link href={listHref(base, list)} scroll={false} className="inline-flex h-10 items-center hover:underline">
                       Cancelar
                     </Link>
                   </p>
                 ) : (
                   <Link
-                    href={listHref(list, { eliminar: String(product.id) })}
+                    href={listHref(base, list, { eliminar: String(product.id) })}
                     scroll={false}
                     className="inline-flex h-10 items-center text-sm text-red-800 hover:underline"
                   >
@@ -146,7 +151,7 @@ async function ProductList({
         page={products.page}
         pageSize={products.page_size}
         total={products.total}
-        path="/admin/productos"
+        path={base}
         query={{ ...(categoria ? { categoria } : {}), ...(q ? { q } : {}) }}
       />
     </>
@@ -154,6 +159,7 @@ async function ProductList({
 }
 
 function listHref(
+  base: string,
   current: { categoria: string; q: string; page: string },
   extra?: { eliminar?: string; seguro?: boolean },
 ) {
@@ -164,5 +170,5 @@ function listHref(
   if (extra?.eliminar) params.set("eliminar", extra.eliminar);
   if (extra?.seguro) params.set("seguro", "1");
   const search = params.toString();
-  return search ? `/admin/productos?${search}` : "/admin/productos";
+  return search ? `${base}?${search}` : base;
 }

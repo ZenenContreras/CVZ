@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isAdminHost, publicAdminPath } from "@/lib/admin-path";
 import { apiURL } from "@/lib/api";
 
 const cookieName = "cvz_admin";
@@ -12,7 +13,7 @@ export type Actor = {
 };
 
 function adminPassword() {
-  return process.env.ADMIN_PASSWORD ?? "";
+  return process.env["ADMIN_PASSWORD"] ?? "";
 }
 
 function same(a: string, b: string) {
@@ -41,9 +42,13 @@ export async function hasSession() {
   return readToken((await cookies()).get(cookieName)?.value ?? "") != null;
 }
 
+export async function adminHref(internal: string) {
+  return publicAdminPath((await headers()).get("host") ?? "", internal);
+}
+
 export async function requireActor() {
   const actor = readToken((await cookies()).get(cookieName)?.value ?? "");
-  if (!actor) redirect("/admin/login");
+  if (!actor) redirect(await adminHref("/admin/login"));
   return actor;
 }
 
@@ -53,7 +58,7 @@ export async function requireAdmin() {
 
 export async function requireOwner() {
   const actor = await requireActor();
-  if (actor.role !== "owner") redirect("/admin/productos");
+  if (actor.role !== "owner") redirect(await adminHref("/admin/productos"));
   return actor;
 }
 
@@ -73,11 +78,11 @@ export async function startSession(username: string, password: string) {
   const data = (await res.json()) as { token?: string };
   const actor = readToken(data.token ?? "");
   if (!actor) return null;
+  const host = (await headers()).get("host") ?? "";
   (await cookies()).set(cookieName, actor.token, {
     httpOnly: true,
     sameSite: "lax",
-    // shortcut: sin Secure porque el sitio local es HTTP; ponerlo en true cuando haya HTTPS.
-    secure: false,
+    secure: isAdminHost(host),
     path: "/",
     maxAge: 60 * 60 * 24 * 7,
   });

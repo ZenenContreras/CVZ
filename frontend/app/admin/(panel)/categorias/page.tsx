@@ -7,7 +7,7 @@ import { CountedField } from "@/components/admin/CountedField";
 import { SubmitWhenDirty } from "@/components/admin/SubmitWhenDirty";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createCategory, deleteCategory, moveCategory, updateCategory, uploadCategoryImage } from "@/lib/admin";
-import { requireOwner } from "@/lib/admin-session";
+import { adminHref, requireOwner } from "@/lib/admin-session";
 import { getCategories } from "@/lib/api";
 
 export default async function CategoriesPage({
@@ -47,6 +47,7 @@ async function CategoryList({
   const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
   const seguro = query.seguro === "1";
   const categories = await getCategories();
+  const base = await adminHref("/admin/categorias");
 
   if (categories.length === 0) {
     return <p>No hay categorías.</p>;
@@ -118,7 +119,7 @@ async function CategoryList({
                 <button type="submit" className="inline-flex h-10 items-center text-red-800 hover:underline">
                   Sí, borrarla
                 </button>
-                <Link href="/admin/categorias" scroll={false} className="inline-flex h-10 items-center hover:underline">
+                <Link href={base} scroll={false} className="inline-flex h-10 items-center hover:underline">
                   Cancelar
                 </Link>
               </ActionForm>
@@ -126,19 +127,19 @@ async function CategoryList({
               <p className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-x-3 gap-y-1 text-sm">
                 <span>¿Estás seguro de borrarla?</span>
                 <Link
-                  href={`/admin/categorias?eliminar=${category.id}&seguro=1`}
+                  href={`${base}?eliminar=${category.id}&seguro=1`}
                   scroll={false}
                   className="inline-flex h-10 items-center text-red-800 hover:underline"
                 >
                   Sí, estoy seguro
                 </Link>
-                <Link href="/admin/categorias" scroll={false} className="inline-flex h-10 items-center hover:underline">
+                <Link href={base} scroll={false} className="inline-flex h-10 items-center hover:underline">
                   Cancelar
                 </Link>
               </p>
             ) : (
               <Link
-                href={`/admin/categorias?eliminar=${category.id}`}
+                href={`${base}?eliminar=${category.id}`}
                 scroll={false}
                 className="ml-auto inline-flex h-10 items-center text-sm text-red-800 hover:underline"
               >

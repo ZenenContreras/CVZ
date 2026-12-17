@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
+import { headers } from "next/headers";
+import { isAdminHost } from "@/lib/admin-path";
 import { Fraunces, Geist } from "next/font/google";
 import { VisitBeacon } from "@/components/VisitBeacon";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
@@ -26,11 +28,12 @@ export const metadata: Metadata = {
   description: "Catálogo y pedidos por WhatsApp de Cacharrería y Variedades Zuluaga.",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const onAdminHost = isAdminHost((await headers()).get("host") ?? "");
   return (
     <html lang="es" className={`${geistSans.variable} ${brandSerif.variable} h-full antialiased`}>
       <body className="min-h-full bg-paper font-sans text-ink">
-        <CartProvider>
+        <CartProvider onAdminHost={onAdminHost}>
           <ToastProvider>
             <Suspense fallback={null}>
               <CartSync />

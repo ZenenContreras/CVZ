@@ -1,0 +1,52 @@
+# Dokploy construye este archivo. El compose de la raíz es el local, con puertos y clave cvz.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: cvz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: cvz
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cvz -d cvz"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgres://cvz:${POSTGRES_PASSWORD}@db:5432/cvz?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      PORT: "8080"
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      IMAGES_DIR: /data/imagenes
+    volumes:
+      - imagenes:/data/imagenes
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  web:
+    build:
+      context: ./frontend
+      # shortcut: next/font/google baja de fonts.gstatic.com en el build; sin host, el build del VPS a veces no resuelve
+      network: host
+    environment:
+      API_URL: http://api:8080
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  imagenes:

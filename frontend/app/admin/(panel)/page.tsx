@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { getAdminStats, type StatsWindow } from "@/lib/admin-api";
-import { requireActor } from "@/lib/admin-session";
+import { adminHref, requireActor } from "@/lib/admin-session";
 import { formatCOP } from "@/lib/api";
 
 export default function AdminHome() {
@@ -15,7 +15,7 @@ export default function AdminHome() {
 
 async function Resumen() {
   const actor = await requireActor();
-  if (actor.role !== "owner") redirect("/admin/productos");
+  if (actor.role !== "owner") redirect(await adminHref("/admin/productos"));
   const stats = await getAdminStats();
   return (
     <section>

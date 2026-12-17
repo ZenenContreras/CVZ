@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { Pagination } from "@/components/catalog/Pagination";
 import { getAdminAudit } from "@/lib/admin-api";
-import { requireOwner } from "@/lib/admin-session";
+import { adminHref, requireOwner } from "@/lib/admin-session";
 import { pageFrom } from "@/lib/api";
 
 export default function ActivityPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
@@ -38,7 +38,7 @@ async function Activity({ searchParams }: { searchParams: Promise<{ page?: strin
           ))}
         </ul>
       )}
-      <Pagination page={audit.page} pageSize={audit.page_size} total={audit.total} path="/admin/actividad" />
+      <Pagination page={audit.page} pageSize={audit.page_size} total={audit.total} path={await adminHref("/admin/actividad")} />
     </section>
   );
 }

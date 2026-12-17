@@ -4,6 +4,7 @@ import { AdminSkeleton } from "@/components/admin/AdminSkeleton";
 import { ProductForm } from "@/components/admin/ProductForm";
 import { saveProduct } from "@/lib/admin";
 import { getCategories } from "@/lib/api";
+import { adminHref } from "@/lib/admin-session";
 
 export default function NewProductPage() {
   return (
@@ -20,7 +21,7 @@ async function NewProduct() {
       <h1 className="mb-6 text-2xl font-semibold">Nuevo producto</h1>
       <ProductForm action={saveProduct} categories={categories} />
       <p className="mt-6">
-        <Link href="/admin/productos" className="text-sm hover:underline">
+        <Link href={await adminHref("/admin/productos")} className="text-sm hover:underline">
           Volver a productos
         </Link>
       </p>

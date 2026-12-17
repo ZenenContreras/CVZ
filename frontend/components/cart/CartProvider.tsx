@@ -55,6 +55,7 @@ let memory = "[]";
 let booted = false;
 
 const CartContext = createContext<Cart | null>(null);
+const AdminHostContext = createContext(false);
 
 export function useCart() {
   const cart = useContext(CartContext);
@@ -62,19 +63,23 @@ export function useCart() {
   return cart;
 }
 
+export function useOnAdminHost() {
+  return useContext(AdminHostContext);
+}
+
 export function readCartLines() {
   return parse(readStorage());
 }
 
-export function CartProvider({ children }: { children: ReactNode }) {
+export function CartProvider({ onAdminHost = false, children }: { onAdminHost?: boolean; children: ReactNode }) {
   const raw = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const ready = useSyncExternalStore(subscribe, getBooted, getServerBooted);
   const lines = parse(raw);
 
   useEffect(() => {
-    if (!ready || window.location.pathname.startsWith("/admin")) return;
+    if (!ready || onAdminHost || window.location.pathname.startsWith("/admin")) return;
     const handle = window.setTimeout(() => {
-      if (window.location.pathname.startsWith("/admin")) return;
+      if (onAdminHost || window.location.pathname.startsWith("/admin")) return;
       const visitor = visitorID();
       const current = parse(raw);
       if (!visitor) return;
@@ -86,7 +91,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       }).catch(() => {});
     }, 800);
     return () => window.clearTimeout(handle);
-  }, [ready, raw]);
+  }, [onAdminHost, ready, raw]);
 
   useEffect(() => {
     memory = readStorage();
@@ -162,11 +167,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  return <CartContext.Provider value={cart}>{children}</CartContext.Provider>;
+  return (
+    <AdminHostContext.Provider value={onAdminHost}>
+      <CartContext.Provider value={cart}>{children}</CartContext.Provider>
+    </AdminHostContext.Provider>
+  );
 }
 
 export function ShopFrame({ children }: { children: ReactNode }) {
   const path = usePathname() ?? "";
+  const onAdminHost = useOnAdminHost();
   const { count } = useCart();
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -178,7 +188,7 @@ export function ShopFrame({ children }: { children: ReactNode }) {
     const id = requestAnimationFrame(() => window.scrollTo(0, 0));
     return () => cancelAnimationFrame(id);
   }, [path]);
-  const bar = shown && count > 0 && !path.startsWith("/admin") && !path.startsWith("/pedido");
+  const bar = shown && count > 0 && !onAdminHost && !path.startsWith("/admin") && !path.startsWith("/pedido");
   return (
     <>
       <div className={bar ? "pb-16" : undefined}>{children}</div>

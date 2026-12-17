@@ -6,6 +6,7 @@ import { CountedField } from "@/components/admin/CountedField";
 import { SubmitWhenDirty } from "@/components/admin/SubmitWhenDirty";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createSubcategory, deleteSubcategory, updateSubcategory } from "@/lib/admin";
+import { adminHref } from "@/lib/admin-session";
 import { getCategories } from "@/lib/api";
 
 export default function SubcategoriesPage({
@@ -80,6 +81,7 @@ async function SubcategoryList({
   const query = await searchParams;
   const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
   const roots = await getCategories();
+  const base = await adminHref("/admin/subcategorias");
   const subs = roots.flatMap((root) =>
     root.children.map((child) => ({
       ...child,
@@ -137,13 +139,13 @@ async function SubcategoryList({
               <button type="submit" className="text-red-800 hover:underline">
                 Sí, eliminar
               </button>
-              <Link href="/admin/subcategorias" className="hover:underline">
+              <Link href={base} className="hover:underline">
                 Cancelar
               </Link>
             </ActionForm>
           ) : (
             <Link
-              href={`/admin/subcategorias?eliminar=${category.id}`}
+              href={`${base}?eliminar=${category.id}`}
               className="pb-1 text-sm text-red-800 hover:underline"
             >
               Eliminar

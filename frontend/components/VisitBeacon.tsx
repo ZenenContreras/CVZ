@@ -2,12 +2,14 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
+import { useOnAdminHost } from "@/components/cart/CartProvider";
 import { visitorID } from "@/lib/visitor";
 
 export function VisitBeacon() {
   const path = usePathname() ?? "";
+  const onAdminHost = useOnAdminHost();
   useEffect(() => {
-    if (path.startsWith("/admin")) return;
+    if (onAdminHost || path.startsWith("/admin")) return;
     const visitor = visitorID();
     if (!visitor) return;
     fetch("/api/visit", {
@@ -15,6 +17,6 @@ export function VisitBeacon() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ visitor }),
     }).catch(() => {});
-  }, [path]);
+  }, [onAdminHost, path]);
   return null;
 }

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { publicAdminPath } from "@/lib/admin-path";
 
 type CategoryOption = {
   id: number;
@@ -34,7 +35,8 @@ export function ProductFilters({
     if (cat) params.set("categoria", cat);
     if (text) params.set("q", text);
     const search = params.toString();
-    router.push(search ? `/admin/productos?${search}` : "/admin/productos");
+    const base = publicAdminPath(window.location.host, "/admin/productos");
+    router.push(search ? `${base}?${search}` : base);
   }
 
   return (

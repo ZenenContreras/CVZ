@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminSend, adminUpload } from "@/lib/admin-api";
-import { endSession, startSession } from "@/lib/admin-session";
+import { adminHref, endSession, startSession } from "@/lib/admin-session";
 import { imageFileError } from "@/lib/image-file";
 import type { FormState } from "@/lib/form-state";
 
@@ -31,12 +31,12 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const password = String(formData.get("password") ?? "");
   const actor = await startSession(username, password);
   if (!actor) return { error: "Usuario o contraseña incorrectos." };
-  redirect(actor.role === "owner" ? "/admin" : "/admin/productos");
+  redirect(await adminHref(actor.role === "owner" ? "/admin" : "/admin/productos"));
 }
 
 export async function logout() {
   await endSession();
-  redirect("/admin/login");
+  redirect(await adminHref("/admin/login"));
 }
 
 export async function saveProduct(_prev: FormState, formData: FormData): Promise<FormState> {

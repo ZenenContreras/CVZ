@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { usePathname } from "next/navigation";
+import { useOnAdminHost } from "@/components/cart/CartProvider";
 import { CatalogSearch } from "@/components/catalog/CatalogSearch";
 
 export function ShopSearch() {
@@ -14,6 +15,7 @@ export function ShopSearch() {
 
 function ShopSearchGate() {
   const path = usePathname() || "/";
-  if (path.startsWith("/admin")) return null;
+  const onAdminHost = useOnAdminHost();
+  if (onAdminHost || path.startsWith("/admin")) return null;
   return <CatalogSearch />;
 }
