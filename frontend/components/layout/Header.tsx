@@ -1,11 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
-import { headers } from "next/headers";
 import { CartLink } from "@/components/cart/CartProvider";
-import { adminEntry } from "@/lib/admin-path";
 
-export async function Header() {
-  const admin = adminEntry((await headers()).get("host") ?? "");
+export function Header({ adminHref }: { adminHref: string }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-paper">
       <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
@@ -22,7 +19,7 @@ export async function Header() {
             C.V.Z.
           </span>
         </Link>
-        <Link href={admin} className="shrink-0 text-sm">
+        <Link href={adminHref} className="shrink-0 text-sm">
           Admin
         </Link>
         <CartLink />

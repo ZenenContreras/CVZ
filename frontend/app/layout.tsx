@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
-import { isAdminHost } from "@/lib/admin-path";
+import { adminEntry, isAdminHost } from "@/lib/admin-path";
 import { Fraunces, Geist } from "next/font/google";
 import { VisitBeacon } from "@/components/VisitBeacon";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
@@ -28,33 +28,50 @@ export const metadata: Metadata = {
   description: "Catálogo y pedidos por WhatsApp de Cacharrería y Variedades Zuluaga.",
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
-  const onAdminHost = isAdminHost((await headers()).get("host") ?? "");
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="es" className={`${geistSans.variable} ${brandSerif.variable} h-full antialiased`}>
       <body className="min-h-full bg-paper font-sans text-ink">
-        <CartProvider onAdminHost={onAdminHost}>
-          <ToastProvider>
-            <Suspense fallback={null}>
-              <CartSync />
-              <VisitBeacon />
-            </Suspense>
-            <Header />
-            <ShopSearch />
-            <Suspense fallback={<main>{children}</main>}>
-              <ShopFrame>
-                <main>{children as ReactNode}</main>
-              </ShopFrame>
-            </Suspense>
-            <Suspense fallback={null}>
-              <ToastDock />
-            </Suspense>
-            <Suspense fallback={null}>
-              <PersistentGoogleMap />
-            </Suspense>
-          </ToastProvider>
-        </CartProvider>
+        <Suspense
+          fallback={
+            <CartProvider>
+              <ToastProvider>
+                <Header adminHref="/admin" />
+                <main>{children}</main>
+              </ToastProvider>
+            </CartProvider>
+          }
+        >
+          <Document>{children}</Document>
+        </Suspense>
       </body>
     </html>
+  );
+}
+
+async function Document({ children }: { children: ReactNode }) {
+  const host = (await headers()).get("host") ?? "";
+  return (
+    <CartProvider onAdminHost={isAdminHost(host)}>
+      <ToastProvider>
+        <Suspense fallback={null}>
+          <CartSync />
+          <VisitBeacon />
+        </Suspense>
+        <Header adminHref={adminEntry(host)} />
+        <ShopSearch />
+        <Suspense fallback={<main>{children}</main>}>
+          <ShopFrame>
+            <main>{children as ReactNode}</main>
+          </ShopFrame>
+        </Suspense>
+        <Suspense fallback={null}>
+          <ToastDock />
+        </Suspense>
+        <Suspense fallback={null}>
+          <PersistentGoogleMap />
+        </Suspense>
+      </ToastProvider>
+    </CartProvider>
   );
 }
