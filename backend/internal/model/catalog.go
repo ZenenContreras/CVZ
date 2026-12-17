@@ -33,7 +33,6 @@ type ProductVariant struct {
 type Product struct {
 	ID           int64            `json:"id"`
 	CategoryID   *int64           `json:"category_id"`
-	Brand        string           `json:"brand"`
 	Name         string           `json:"name"`
 	Slug         string           `json:"slug"`
 	Description  string           `json:"description"`

@@ -88,7 +88,6 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
     available: checked(formData, "available"),
     active: checked(formData, "active"),
     category_id: subcategoryID,
-    brand: String(formData.get("brand") ?? "").trim(),
     code: String(formData.get("code") ?? ""),
     variant_label: String(formData.get("variant_label") ?? ""),
   };

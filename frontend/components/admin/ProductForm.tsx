@@ -199,9 +199,6 @@ export function ProductForm({
               ))}
             </select>
           </label>
-          <div className="max-lg:order-9">
-            <CountedField label="Marca" name="brand" max={120} defaultValue={product?.brand ?? ""} />
-          </div>
           <label className="block max-lg:order-10">
             <span className="text-sm">Subcategoría</span>
             <select

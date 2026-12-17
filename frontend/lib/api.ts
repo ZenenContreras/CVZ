@@ -19,7 +19,6 @@ export type ProductVariant = {
 export type Product = {
   id: number;
   category_id: number | null;
-  brand: string;
   name: string;
   slug: string;
   description: string;

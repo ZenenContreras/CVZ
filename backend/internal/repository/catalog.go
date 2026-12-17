@@ -109,10 +109,10 @@ func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.
 
 func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
-	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name), unaccent(description) y unaccent(brand).
+	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name) y unaccent(description).
 	const match = `p.active
 		AND ($1 = '' OR p.category_id IN (SELECT id FROM branch))
-		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.brand) ILIKE unaccent($3) ESCAPE '\')
+		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\')
 		AND ($4::bigint IS NULL OR p.price >= $4)
 		AND ($5::bigint IS NULL OR p.price <= $5)`
 	var total int
@@ -134,7 +134,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			UNION ALL
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
-		SELECT p.id, p.category_id, p.brand, p.name, p.slug, p.description, p.price, p.price_6, p.price_12, p.available, p.active, p.code, p.variant_label,
+		SELECT p.id, p.category_id, p.name, p.slug, p.description, p.price, p.price_6, p.price_12, p.available, p.active, p.code, p.variant_label,
 			CASE
 				WHEN p.image <> '' THEN p.image
 				ELSE COALESCE((
@@ -168,7 +168,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 
 func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 		WHERE slug = $1 AND active
 	`, slug))
@@ -180,13 +180,13 @@ func (r *Catalog) ProductBySlug(ctx context.Context, slug string) (model.Product
 
 func scanProduct(row scanner) (model.Product, error) {
 	var p model.Product
-	err := row.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty)
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty)
 	return p, err
 }
 
 func scanListedProduct(row scanner) (model.Product, error) {
 	var p model.Product
-	err := row.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &p.HasVariants)
+	err := row.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &p.HasVariants)
 	return p, err
 }
 
@@ -299,19 +299,19 @@ func (r *Catalog) UpdateCategory(ctx context.Context, id int64, name string, par
 
 func (r *Catalog) InsertProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	return scanProduct(r.pool.QueryRow(ctx, `
-		INSERT INTO products (category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, min_qty)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-		RETURNING id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
-	`, p.CategoryID, p.Brand, p.Name, p.Slug, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
+		INSERT INTO products (category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, min_qty)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		RETURNING id, category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+	`, p.CategoryID, p.Name, p.Slug, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
 }
 
 func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Product, error) {
 	out, err := scanProduct(r.pool.QueryRow(ctx, `
 		UPDATE products
-		SET category_id = $2, brand = $3, name = $4, description = $5, price = $6, price_6 = $7, price_12 = $8, available = $9, active = $10, code = $11, variant_label = $12, min_qty = $13
+		SET category_id = $2, name = $3, description = $4, price = $5, price_6 = $6, price_12 = $7, available = $8, active = $9, code = $10, variant_label = $11, min_qty = $12
 		WHERE id = $1
-		RETURNING id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
-	`, p.ID, p.CategoryID, p.Brand, p.Name, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
+		RETURNING id, category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+	`, p.ID, p.CategoryID, p.Name, p.Description, p.Price, p.Price6, p.Price12, p.Available, p.Active, p.Code, p.VariantLabel, p.MinQty))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return model.Product{}, model.ErrNotFound
 	}
@@ -320,7 +320,7 @@ func (r *Catalog) UpdateProduct(ctx context.Context, p model.Product) (model.Pro
 
 func (r *Catalog) ProductByID(ctx context.Context, id int64) (model.Product, error) {
 	p, err := scanProduct(r.pool.QueryRow(ctx, `
-		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 		WHERE id = $1
 	`, id))
@@ -338,7 +338,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 			WHEN 'one' THEN category_id = $2 OR category_id IN (SELECT id FROM categories WHERE parent_id = $2)
 			ELSE true
 		END
-		AND ($3 = '' OR lower(code) = lower($3) OR unaccent(code) ILIKE unaccent($4) ESCAPE '\' OR unaccent(name) ILIKE unaccent($4) ESCAPE '\' OR unaccent(brand) ILIKE unaccent($4) ESCAPE '\')
+		AND ($3 = '' OR lower(code) = lower($3) OR unaccent(code) ILIKE unaccent($4) ESCAPE '\' OR unaccent(name) ILIKE unaccent($4) ESCAPE '\')
 	`
 	var total int
 	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products `+where, mode, categoryID, query, pattern).Scan(&total)
@@ -347,7 +347,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 	}
 
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, category_id, brand, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
+		SELECT id, category_id, name, slug, description, price, price_6, price_12, available, active, code, variant_label, image, min_qty
 		FROM products
 	`+where+`
 		ORDER BY ($3 <> '' AND lower(code) = lower($3)) DESC, id DESC
@@ -484,7 +484,7 @@ func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Pr
 		return []model.Product{}, nil
 	}
 	rows, err := r.pool.Query(ctx, `
-		SELECT p.id, p.category_id, p.brand, p.name, p.slug, p.description, p.price, p.price_6, p.price_12,
+		SELECT p.id, p.category_id, p.name, p.slug, p.description, p.price, p.price_6, p.price_12,
 			p.available, p.active, p.code, p.variant_label, p.image, p.min_qty,
 			COALESCE((
 				SELECT json_agg(json_build_object(
@@ -504,7 +504,7 @@ func (r *Catalog) ProductsForOrder(ctx context.Context, ids []int64) ([]model.Pr
 	for rows.Next() {
 		var p model.Product
 		var variants string
-		if err := rows.Scan(&p.ID, &p.CategoryID, &p.Brand, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &variants); err != nil {
+		if err := rows.Scan(&p.ID, &p.CategoryID, &p.Name, &p.Slug, &p.Description, &p.Price, &p.Price6, &p.Price12, &p.Available, &p.Active, &p.Code, &p.VariantLabel, &p.Image, &p.MinQty, &variants); err != nil {
 			return nil, err
 		}
 		if err := json.Unmarshal([]byte(variants), &p.Variants); err != nil {

@@ -495,7 +495,7 @@ func listingChanged(old, saved model.Product) bool {
 	if old.Name != saved.Name || old.Price != saved.Price || old.Available != saved.Available || old.Active != saved.Active || old.Code != saved.Code || old.MinQty != saved.MinQty || old.Image != saved.Image || old.VariantLabel != saved.VariantLabel {
 		return true
 	}
-	return !sameInt64(old.CategoryID, saved.CategoryID) || old.Brand != saved.Brand || !sameInt64(old.Price6, saved.Price6) || !sameInt64(old.Price12, saved.Price12)
+	return !sameInt64(old.CategoryID, saved.CategoryID) || !sameInt64(old.Price6, saved.Price6) || !sameInt64(old.Price12, saved.Price12)
 }
 
 func sameInt64(a, b *int64) bool {
@@ -564,20 +564,7 @@ func (s *Admin) placeProduct(ctx context.Context, in model.Product) (model.Produ
 	if err != nil {
 		return model.Product{}, err
 	}
-	brand, err := cleanBrand(in.Brand)
-	if err != nil {
-		return model.Product{}, err
-	}
-	in.Brand = brand
 	return in, nil
-}
-
-func cleanBrand(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if utf8.RuneCountInString(name) > 120 {
-		return "", &model.StatusError{Status: 400, Msg: "La marca debe tener hasta 120 caracteres."}
-	}
-	return name, nil
 }
 
 func labeled(code, name string) string {

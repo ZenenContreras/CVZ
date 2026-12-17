@@ -138,7 +138,7 @@ paths:
 
         - `category`: slug; incluye productos de subcategorías (`WITH RECURSIVE`).
         - `q`: hasta 80 caracteres; prioriza código exacto (sin importar mayúsculas),
-          luego código, nombre, descripción o marca con `ILIKE`.
+          luego código, nombre o descripción con `ILIKE`.
         - `min_price` / `max_price`: enteros COP; si vienen mal formados, 400.
         - `page`: default 1, tope 10000. `page_size`: default 24, tope 100.
       parameters:
@@ -152,7 +152,7 @@ paths:
         - name: q
           in: query
           required: false
-          description: Búsqueda por código, nombre, descripción o marca (máx. 80 caracteres)
+          description: Búsqueda por código, nombre o descripción (máx. 80 caracteres)
           schema:
             type: string
             maxLength: 80
@@ -1636,9 +1636,6 @@ components:
           format: int64
           nullable: true
           description: Id de la subcategoría. Nulo solo en productos guardados antes de exigirla.
-        brand:
-          type: string
-          description: Nombre de la marca, o vacío. Entra en la búsqueda.
         name:
           type: string
         slug:
@@ -1698,10 +1695,6 @@ components:
           format: int64
           nullable: true
           description: Id de una subcategoría. Obligatorio al guardar.
-        brand:
-          type: string
-          maxLength: 120
-          description: Opcional. Vacío si el producto no tiene marca.
         name:
           type: string
           minLength: 1
