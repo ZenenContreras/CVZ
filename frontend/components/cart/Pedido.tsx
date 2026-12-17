@@ -400,6 +400,7 @@ export function Pedido() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
+          <p className="text-sm">El costo del domicilio se cobra aparte.</p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block min-w-48 flex-1">
               <span className="text-sm">Ciudad</span>

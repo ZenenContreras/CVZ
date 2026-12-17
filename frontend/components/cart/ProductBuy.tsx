@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AddButton } from "@/components/cart/AddButton";
 import type { Product, ProductVariant } from "@/lib/api";
 import { formatCOP, variantSlug } from "@/lib/order";
@@ -14,6 +14,10 @@ export function ProductBuy({ product, variacion }: { product: Product; variacion
   const mix = variants.filter((item) => item.available).length > 1;
   const canAdd = product.available && (variants.length === 0 || Boolean(selected?.available));
   const min = product.min_qty > 1 ? product.min_qty : 0;
+  useEffect(() => {
+    const id = requestAnimationFrame(() => window.scrollTo(0, 0));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   return (
     <div

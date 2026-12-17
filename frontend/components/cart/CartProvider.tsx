@@ -155,6 +155,11 @@ export function ShopFrame({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setShown(true);
   }, []);
+  useEffect(() => {
+    if (!path.startsWith("/p/")) return;
+    const id = requestAnimationFrame(() => window.scrollTo(0, 0));
+    return () => cancelAnimationFrame(id);
+  }, [path]);
   const bar = shown && count > 0 && !path.startsWith("/admin") && !path.startsWith("/pedido");
   return (
     <>

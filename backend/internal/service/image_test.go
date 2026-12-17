@@ -7,6 +7,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"testing"
 
 	xwebp "golang.org/x/image/webp"
@@ -60,8 +62,12 @@ func TestNormalizeImageSquareWebP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if public != "/imagenes/10.webp" || final != filepath.Join(dir, "10.webp") {
+	const prefix = "/imagenes/10.webp?v="
+	if !strings.HasPrefix(public, prefix) || final != filepath.Join(dir, "10.webp") {
 		t.Fatalf("%s %s", public, final)
+	}
+	if _, err := strconv.ParseInt(strings.TrimPrefix(public, prefix), 10, 64); err != nil {
+		t.Fatal(public)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "10.jpg")); !os.IsNotExist(err) {
 		t.Fatal("jpg")

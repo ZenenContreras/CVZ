@@ -15,7 +15,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ name: stri
   return new Response(res.body, {
     headers: {
       "Content-Type": res.headers.get("Content-Type") ?? "application/octet-stream",
-      "Cache-Control": "public, max-age=86400",
+      "Cache-Control": "no-cache",
       "X-Content-Type-Options": "nosniff",
     },
   });

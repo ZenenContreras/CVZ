@@ -11,6 +11,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"time"
 
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
 	"github.com/chai2010/webp"
@@ -130,7 +132,8 @@ func (s *Admin) writeImageFile(stem string, r io.Reader) (public, final string, 
 	}
 	os.Remove(filepath.Join(s.images, stem+".jpg"))
 	os.Remove(filepath.Join(s.images, stem+".png"))
-	return public, final, nil
+	// El archivo sigue siendo uno; ?v= evita que el navegador sirva la foto anterior.
+	return public + "?v=" + strconv.FormatInt(time.Now().UnixMilli(), 10), final, nil
 }
 
 // NormalizeImage recorta al centro a cuadrado y, si hace falta, codifica WebP.

@@ -16,6 +16,7 @@ import { DirtySubmit, UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { useToast } from "@/components/Toast";
 import type { FormState } from "@/lib/form-state";
 import type { Brand, Category, Product } from "@/lib/api";
+import { imageFileError } from "@/lib/image-file";
 
 export function ProductForm({
   action,
@@ -141,6 +142,13 @@ export function ProductForm({
                 onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (!file) return;
+                  const tooBig = imageFileError(file);
+                  if (tooBig) {
+                    push(tooBig, "error");
+                    event.target.value = "";
+                    setPreview(clearRef.current?.value === "1" ? "" : (product?.image ?? ""));
+                    return;
+                  }
                   if (clearRef.current) {
                     clearRef.current.value = "0";
                     clearRef.current.dispatchEvent(new Event("input", { bubbles: true }));

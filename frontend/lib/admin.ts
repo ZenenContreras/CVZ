@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { adminSend, adminUpload } from "@/lib/admin-api";
 import { endSession, startSession } from "@/lib/admin-session";
+import { imageFileError } from "@/lib/image-file";
 import type { FormState } from "@/lib/form-state";
 
 function checked(formData: FormData, name: string) {
@@ -74,6 +75,10 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   const file = formData.get("image");
   const hasFile = file instanceof File && file.size > 0;
+  if (hasFile) {
+    const tooBig = imageFileError(file);
+    if (tooBig) return { error: tooBig };
+  }
   const body: Record<string, unknown> = {
     name: String(formData.get("name") ?? ""),
     description: String(formData.get("description") ?? ""),
@@ -103,7 +108,7 @@ export async function saveProduct(_prev: FormState, formData: FormData): Promise
   }
   revalidatePath("/admin/productos");
   if (id > 0) revalidatePath(`/admin/productos/${id}`);
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { error: "", notice: id > 0 ? "Cambios hechos" : "Producto creado", ok: true };
 }
 
@@ -117,11 +122,14 @@ export async function createVariant(_prev: FormState, formData: FormData): Promi
   body.set("name", name);
   const file = formData.get("image");
   if (file instanceof File && file.size > 0) {
+    const tooBig = imageFileError(file);
+    if (tooBig) return { error: tooBig };
     body.set("image", file);
   }
   const img = await adminUpload(`/api/admin/products/${encodeURIComponent(productID)}/variants`, body);
   if (!img.ok) return { error: img.error };
   revalidatePath(`/admin/productos/${productID}`);
+  revalidatePath("/", "layout");
   return { error: "", notice: "Variación agregada", ok: true };
 }
 
@@ -132,11 +140,17 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
   if (!productID || !variantID || !name) {
     return { error: "Escribe el nombre de la variación." };
   }
+  const file = formData.get("image");
+  const hasFile = file instanceof File && file.size > 0;
+  if (hasFile) {
+    const tooBig = imageFileError(file);
+    if (tooBig) return { error: tooBig };
+  }
   const body: Record<string, unknown> = {
     name,
     available: formData.get("available") === "1",
   };
-  if (checked(formData, "clear_image")) {
+  if (checked(formData, "clear_image") && !hasFile) {
     body.clear_image = true;
   }
   const res = await adminSend(
@@ -145,7 +159,17 @@ export async function updateVariant(_prev: FormState, formData: FormData): Promi
     body,
   );
   if (!res.ok) return { error: res.error };
+  if (hasFile) {
+    const upload = new FormData();
+    upload.set("image", file);
+    const img = await adminUpload(
+      `/api/admin/products/${encodeURIComponent(productID)}/variants/${encodeURIComponent(variantID)}/image`,
+      upload,
+    );
+    if (!img.ok) return { error: img.error };
+  }
   revalidatePath(`/admin/productos/${productID}`);
+  revalidatePath("/", "layout");
   return { error: "", notice: "Cambios hechos" };
 }
 
@@ -161,6 +185,7 @@ export async function deleteVariant(_prev: FormState, formData: FormData): Promi
   );
   if (!res.ok) return { error: res.error };
   revalidatePath(`/admin/productos/${productID}`);
+  revalidatePath("/", "layout");
   return { error: "", notice: "Variación eliminada" };
 }
 
@@ -201,12 +226,14 @@ export async function uploadCategoryImage(_prev: FormState, formData: FormData):
   if (!(file instanceof File) || file.size === 0) {
     return { error: "Elige una imagen." };
   }
+  const tooBig = imageFileError(file);
+  if (tooBig) return { error: tooBig };
   const body = new FormData();
   body.set("image", file);
   const res = await adminUpload(`/api/admin/categories/${encodeURIComponent(id)}/image`, body);
   if (!res.ok) return { error: res.error };
   revalidatePath("/admin/categorias");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { error: "", notice: "Foto guardada" };
 }
 

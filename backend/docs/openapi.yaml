@@ -630,7 +630,7 @@ paths:
       summary: Subir imagen del producto
       description: |
         Multipart campo `image`. Solo JPEG, PNG o WebP. Máximo 2 MB.
-        Recorta a cuadrado, baja a 1200 px si es más grande y guarda `/imagenes/{id}.webp`.
+        Recorta a cuadrado, baja a 1200 px si es más grande y guarda `/imagenes/{id}.webp?v=`.
       security:
         - BearerAuth: []
       parameters:
@@ -694,7 +694,7 @@ paths:
       summary: Crear variación
       description: |
         Multipart: `name` obligatorio; `image` opcional (JPEG/PNG/WebP ≤ 2 MB).
-        La foto, si viene, se guarda como `/imagenes/v{id}.webp`.
+        La foto, si viene, se guarda como `/imagenes/v{id}.webp?v=`.
         Si la imagen falla después de crear la fila, se borra la variación.
         Nombre único por producto (sin importar mayúsculas), máx. 40 caracteres.
       security:
@@ -765,8 +765,8 @@ paths:
       operationId: adminUpdateVariant
       summary: Actualizar variación
       description: |
-        JSON con `name` y `available`. Con `clear_image: true` quita la foto.
-        No se puede subir otra imagen aquí (solo al crear).
+        JSON con `name` y `available`. Con `clear_image: true` quita la foto y borra el archivo.
+        La foto nueva va en `POST .../image`, no en este cuerpo.
       security:
         - BearerAuth: []
       parameters:
@@ -833,6 +833,72 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalError"
+
+  /api/admin/products/{id}/variants/{variantID}/image:
+    post:
+      tags: [Admin variaciones]
+      operationId: adminUploadVariantImage
+      summary: Subir imagen de una variación
+      description: |
+        Multipart campo `image`. Solo JPEG, PNG o WebP. Máximo 2 MB.
+        Recorta a cuadrado, baja a 1200 px si es más grande y guarda `/imagenes/v{id}.webp?v=`.
+        Reemplaza la foto anterior del mismo archivo.
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProductID"
+        - $ref: "#/components/parameters/VariantID"
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [image]
+              properties:
+                image:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG o WebP ≤ 2 MB
+      responses:
+        "200":
+          description: Ruta pública
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [image]
+                properties:
+                  image:
+                    type: string
+                    example: /imagenes/v1.webp?v=1730000000000
+        "400":
+          description: Falta imagen o formato inválido
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                falta:
+                  value:
+                    error: Falta la imagen.
+                formato:
+                  value:
+                    error: La imagen tiene que ser JPEG, PNG o WebP.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "413":
+          description: Más de 2 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              example:
+                error: La imagen pesa más de 2 MB.
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -1091,7 +1157,7 @@ paths:
       tags: [Admin categorías]
       operationId: adminUploadCategoryImage
       summary: Subir foto de categoría raíz
-      description: JPEG, PNG o WebP, máximo 2 MB. Solo categorías raíz. Se guarda como `/imagenes/c{id}.webp`.
+      description: JPEG, PNG o WebP, máximo 2 MB. Solo categorías raíz. Se guarda como `/imagenes/c{id}.webp?v=`.
       security:
         - BearerAuth: []
       parameters:
@@ -1375,7 +1441,7 @@ components:
           type: string
         image:
           type: string
-          description: `/imagenes/c{id}.webp` o vacía; solo tiene sentido en raíces
+          description: `/imagenes/c{id}.webp?v=` o vacía; solo tiene sentido en raíces
         children:
           type: array
           items:
@@ -1419,7 +1485,7 @@ components:
           maxLength: 40
         image:
           type: string
-          description: Ruta pública (`/imagenes/v{id}.webp`) o cadena vacía
+          description: Ruta pública (`/imagenes/v{id}.webp?v=`) o cadena vacía
         available:
           type: boolean
 
@@ -1487,7 +1553,7 @@ components:
           description: Etiqueta del grupo de variaciones (p. ej. Color)
         image:
           type: string
-          description: `/imagenes/{id}.webp` o vacía; en listados puede venir de una variación
+          description: `/imagenes/{id}.webp?v=` o vacía; en listados puede venir de una variación
         min_qty:
           type: integer
           minimum: 1

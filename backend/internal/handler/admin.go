@@ -30,6 +30,7 @@ func (h *Admin) Register(mux *http.ServeMux) {
 	mux.Handle("POST /api/admin/products/{id}/image", h.guard(http.HandlerFunc(h.uploadImage)))
 	mux.Handle("POST /api/admin/products/{id}/variants", h.guard(http.HandlerFunc(h.createVariant)))
 	mux.Handle("PATCH /api/admin/products/{id}/variants/{variantID}", h.guard(http.HandlerFunc(h.updateVariant)))
+	mux.Handle("POST /api/admin/products/{id}/variants/{variantID}/image", h.guard(http.HandlerFunc(h.uploadVariantImage)))
 	mux.Handle("DELETE /api/admin/products/{id}/variants/{variantID}", h.guard(http.HandlerFunc(h.deleteVariant)))
 	mux.Handle("POST /api/admin/categories", h.guard(http.HandlerFunc(h.createCategory)))
 	mux.Handle("PATCH /api/admin/categories/{id}", h.guard(http.HandlerFunc(h.updateCategory)))
@@ -358,6 +359,29 @@ func (h *Admin) updateVariant(w http.ResponseWriter, r *http.Request) {
 		variant.Image = ""
 	}
 	writeJSON(w, http.StatusOK, variant)
+}
+
+func (h *Admin) uploadVariantImage(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathID(w, r)
+	if !ok {
+		return
+	}
+	variantID, err := strconv.ParseInt(r.PathValue("variantID"), 10, 64)
+	if err != nil || variantID < 1 {
+		writeError(w, http.StatusNotFound, "No encontrado.")
+		return
+	}
+	file, ok := readImageFile(w, r)
+	if !ok {
+		return
+	}
+	defer file.Close()
+	path, err := h.svc.SaveVariantImage(r.Context(), id, variantID, file)
+	if err != nil {
+		fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"image": path})
 }
 
 func (h *Admin) deleteProduct(w http.ResponseWriter, r *http.Request) {

@@ -3,15 +3,20 @@ import { requireAdmin } from "@/lib/admin-session";
 
 export async function adminSend(path: string, method: string, body?: unknown) {
   const password = await requireAdmin();
-  const res = await fetch(apiURL(path), {
-    method,
-    headers: {
-      Authorization: `Bearer ${password}`,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(apiURL(path), {
+      method,
+      headers: {
+        Authorization: `Bearer ${password}`,
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false as const, error: "No se pudo guardar." };
+  }
   if (res.ok) {
     const data = res.status === 204 ? null : await res.json();
     return { ok: true as const, data };
@@ -30,12 +35,17 @@ export async function adminSend(path: string, method: string, body?: unknown) {
 
 export async function adminUpload(path: string, body: FormData) {
   const password = await requireAdmin();
-  const res = await fetch(apiURL(path), {
-    method: "POST",
-    headers: { Authorization: `Bearer ${password}` },
-    body,
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(apiURL(path), {
+      method: "POST",
+      headers: { Authorization: `Bearer ${password}` },
+      body,
+      cache: "no-store",
+    });
+  } catch {
+    return { ok: false as const, error: "No se pudo guardar la imagen." };
+  }
   if (res.ok) return { ok: true as const };
   let error = "No se pudo guardar la imagen.";
   try {

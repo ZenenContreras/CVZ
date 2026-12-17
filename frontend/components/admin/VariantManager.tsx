@@ -5,6 +5,7 @@ import { CountedField } from "@/components/admin/CountedField";
 import { DirtySubmit } from "@/components/admin/UnsavedGuard";
 import { createVariant, deleteVariant, updateVariant } from "@/lib/admin";
 import { useToast } from "@/components/Toast";
+import { imageFileError } from "@/lib/image-file";
 import type { FormState } from "@/lib/form-state";
 import type { ProductVariant } from "@/lib/api";
 
@@ -25,6 +26,7 @@ export function VariantManager({
   const [preview, setPreview] = useState("");
   const [createKey, setCreateKey] = useState(0);
   const [cleared, setCleared] = useState<Record<number, boolean>>({});
+  const [picks, setPicks] = useState<Record<number, string>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const lastUpdateForm = useRef<HTMLFormElement | null>(null);
 
@@ -47,6 +49,19 @@ export function VariantManager({
     if (updateState.error) push(updateState.error, "error");
     if (updateState.notice) {
       push(updateState.notice);
+      const savedID = Number(lastUpdateForm.current ? new FormData(lastUpdateForm.current).get("variant_id") : "");
+      if (savedID) {
+        setPicks((prev) => {
+          const next = { ...prev };
+          delete next[savedID];
+          return next;
+        });
+        setCleared((prev) => {
+          const next = { ...prev };
+          delete next[savedID];
+          return next;
+        });
+      }
       lastUpdateForm.current?.dispatchEvent(new Event("cvz-saved", { bubbles: true }));
     }
   }, [updateState, push]);
@@ -106,6 +121,13 @@ export function VariantManager({
               onChange={(event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
+                const tooBig = imageFileError(file);
+                if (tooBig) {
+                  push(tooBig, "error");
+                  event.target.value = "";
+                  setPreview("");
+                  return;
+                }
                 setPreview(URL.createObjectURL(file));
               }}
             />
@@ -135,7 +157,8 @@ export function VariantManager({
         ) : (
           <ul className="space-y-3">
             {variants.map((variant) => {
-              const showImage = Boolean(variant.image) && !cleared[variant.id];
+              const picked = picks[variant.id];
+              const showImage = Boolean(picked || (variant.image && !cleared[variant.id]));
               return (
                 <li key={variant.id} className="rounded border border-stone-200 bg-white p-3">
                   <div className="flex flex-wrap items-start gap-3">
@@ -147,33 +170,86 @@ export function VariantManager({
                       <input type="hidden" name="product_id" value={productID} />
                       <input type="hidden" name="variant_id" value={variant.id} />
                       <input type="hidden" name="clear_image" value={cleared[variant.id] ? "1" : "0"} />
-                      {showImage ? (
-                        <div className="relative shrink-0">
-                          {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-                          <img src={variant.image} alt="" className="size-12 object-cover" />
-                          <button
-                            type="button"
-                            className="absolute left-0 top-0 flex size-5 items-center justify-center bg-black/70 text-xs leading-none text-white"
-                            aria-label="Quitar foto"
-                            onClick={(event) => {
-                              const clear = event.currentTarget.form?.querySelector<HTMLInputElement>(
-                                'input[name="clear_image"]',
-                              );
-                              if (clear) {
-                                clear.value = "1";
-                                clear.dispatchEvent(new Event("input", { bubbles: true }));
-                              }
-                              setCleared((prev) => ({ ...prev, [variant.id]: true }));
-                            }}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ) : (
-                        <span className="flex size-12 shrink-0 items-center justify-center bg-stone-100 text-xs text-stone-500">
-                          Sin foto
-                        </span>
-                      )}
+                      <div className="flex shrink-0 flex-col items-start gap-2">
+                        {showImage ? (
+                          <div className="relative">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+                            <img src={picked || variant.image} alt="" className="size-12 object-cover" />
+                            <button
+                              type="button"
+                              className="absolute left-0 top-0 flex size-5 items-center justify-center bg-black/70 text-xs leading-none text-white"
+                              aria-label="Quitar foto"
+                              onClick={(event) => {
+                                const form = event.currentTarget.form;
+                                const clear = form?.querySelector<HTMLInputElement>('input[name="clear_image"]');
+                                if (clear) {
+                                  clear.value = variant.image ? "1" : "0";
+                                  clear.dispatchEvent(new Event("input", { bubbles: true }));
+                                }
+                                const file = form?.querySelector<HTMLInputElement>('input[type="file"]');
+                                if (file) {
+                                  file.value = "";
+                                  file.dispatchEvent(new Event("change", { bubbles: true }));
+                                }
+                                setPicks((prev) => {
+                                  const next = { ...prev };
+                                  delete next[variant.id];
+                                  return next;
+                                });
+                                setCleared((prev) => ({ ...prev, [variant.id]: Boolean(variant.image) }));
+                              }}
+                            >
+                              ×
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="flex size-12 items-center justify-center bg-stone-100 text-xs text-stone-500">
+                            Sin foto
+                          </span>
+                        )}
+                        <input
+                          name="image"
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (!file) return;
+                            const tooBig = imageFileError(file);
+                            if (tooBig) {
+                              push(tooBig, "error");
+                              event.target.value = "";
+                              setPicks((prev) => {
+                                if (!prev[variant.id]) return prev;
+                                const next = { ...prev };
+                                delete next[variant.id];
+                                return next;
+                              });
+                              return;
+                            }
+                            const clear = event.target.form?.querySelector<HTMLInputElement>(
+                              'input[name="clear_image"]',
+                            );
+                            if (clear) {
+                              clear.value = "0";
+                              clear.dispatchEvent(new Event("input", { bubbles: true }));
+                            }
+                            setCleared((prev) => ({ ...prev, [variant.id]: false }));
+                            setPicks((prev) => ({ ...prev, [variant.id]: URL.createObjectURL(file) }));
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className="rounded border border-stone-300 px-3 py-2 text-sm"
+                          onClick={(event) => {
+                            event.currentTarget.form
+                              ?.querySelector<HTMLInputElement>('input[type="file"]')
+                              ?.click();
+                          }}
+                        >
+                          {showImage ? "Cambiar imagen" : "Agregar imagen"}
+                        </button>
+                      </div>
                       <div className="min-w-[10rem] flex-1">
                         <CountedField
                           label="Nombre"
