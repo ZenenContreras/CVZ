@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { logout } from "@/lib/admin";
 import { headers } from "next/headers";
-import { publicAdminPath } from "@/lib/admin-path";
+import { publicAdminPath, requestHost } from "@/lib/admin-path";
 import { requireActor } from "@/lib/admin-session";
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
@@ -37,7 +37,7 @@ async function Panel({ children }: { children: React.ReactNode }) {
           ["/admin/productos", "Productos"],
           ["/admin/subcategorias", "Subcategorías"],
         ];
-  const host = (await headers()).get("host") ?? "";
+  const host = requestHost(await headers());
   const links = internal.map(([href, label]) => [publicAdminPath(host, href), label] as const);
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">

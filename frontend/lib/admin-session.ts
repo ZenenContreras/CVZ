@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { isAdminHost, publicAdminPath } from "@/lib/admin-path";
+import { isAdminHost, publicAdminPath, requestHost } from "@/lib/admin-path";
 import { apiURL } from "@/lib/api";
 
 const cookieName = "cvz_admin";
@@ -43,7 +43,7 @@ export async function hasSession() {
 }
 
 export async function adminHref(internal: string) {
-  return publicAdminPath((await headers()).get("host") ?? "", internal);
+  return publicAdminPath(requestHost(await headers()), internal);
 }
 
 export async function requireActor() {
@@ -78,7 +78,7 @@ export async function startSession(username: string, password: string) {
   const data = (await res.json()) as { token?: string };
   const actor = readToken(data.token ?? "");
   if (!actor) return null;
-  const host = (await headers()).get("host") ?? "";
+  const host = requestHost(await headers());
   (await cookies()).set(cookieName, actor.token, {
     httpOnly: true,
     sameSite: "lax",

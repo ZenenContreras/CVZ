@@ -6,6 +6,13 @@ export function bareHost(host: string) {
   return host.split(":")[0].toLowerCase();
 }
 
+// Traefik/Dokploy a veces deja el Host interno; el dominio público va en x-forwarded-host.
+export function requestHost(headers: { get(name: string): string | null }) {
+  const forwarded = headers.get("x-forwarded-host");
+  if (forwarded) return forwarded.split(",")[0].trim();
+  return headers.get("host") ?? "";
+}
+
 export function isLocalHost(host: string) {
   const name = bareHost(host);
   return name === "localhost" || name === "127.0.0.1";

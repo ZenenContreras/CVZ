@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
-import { adminEntry, isAdminHost } from "@/lib/admin-path";
+import { adminEntry, isAdminHost, requestHost } from "@/lib/admin-path";
 import { Fraunces, Geist } from "next/font/google";
 import { VisitBeacon } from "@/components/VisitBeacon";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
@@ -50,7 +50,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 }
 
 async function Document({ children }: { children: ReactNode }) {
-  const host = (await headers()).get("host") ?? "";
+  const host = requestHost(await headers());
   return (
     <CartProvider onAdminHost={isAdminHost(host)}>
       <ToastProvider>

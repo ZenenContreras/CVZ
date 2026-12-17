@@ -9,14 +9,14 @@ import { deleteProduct } from "@/lib/admin";
 import { formatCOP, getCategories, pageFrom, textFrom } from "@/lib/api";
 import { getAdminProducts } from "@/lib/admin-api";
 import { flatCategories } from "@/lib/categories";
-import { publicAdminPath } from "@/lib/admin-path";
+import { publicAdminPath, requestHost } from "@/lib/admin-path";
 
 export default async function ProductsPage({
   searchParams,
 }: {
   searchParams: Promise<{ page?: string; categoria?: string; q?: string; eliminar?: string; seguro?: string }>;
 }) {
-  const nuevo = publicAdminPath((await headers()).get("host") ?? "", "/admin/productos/nuevo");
+  const nuevo = publicAdminPath(requestHost(await headers()), "/admin/productos/nuevo");
   return (
     <section>
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -76,7 +76,7 @@ async function ProductList({
   ]);
   const flat = flatCategories(categories);
   const names = new Map(flat.map((category) => [category.id, category.label]));
-  const host = (await headers()).get("host") ?? "";
+  const host = requestHost(await headers());
   const base = publicAdminPath(host, "/admin/productos");
 
   return (

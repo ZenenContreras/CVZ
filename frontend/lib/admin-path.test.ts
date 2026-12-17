@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminHost, adminProxy, isAdminSurface, publicAdminPath } from "./admin-path.ts";
+import { adminHost, adminProxy, isAdminSurface, publicAdminPath, requestHost } from "./admin-path.ts";
 
 test("en local la ruta del admin no cambia", () => {
   assert.equal(publicAdminPath("localhost:3000", "/admin/productos"), "/admin/productos");
@@ -37,4 +37,26 @@ test("el panel es superficie de admin en el subdominio y en /admin", () => {
   assert.equal(isAdminSurface("localhost:3000", "/admin/productos"), true);
   assert.equal(isAdminSurface("localhost:3000", "/"), false);
   assert.equal(isAdminSurface("cacharreriazuluaga.com", "/c/tornillos"), false);
+});
+
+test("detrás de Traefik gana x-forwarded-host", () => {
+  assert.equal(
+    requestHost({
+      get(name) {
+        if (name === "x-forwarded-host") return adminHost;
+        if (name === "host") return "web:3000";
+        return null;
+      },
+    }),
+    adminHost,
+  );
+  assert.equal(
+    requestHost({
+      get(name) {
+        if (name === "host") return "localhost:3000";
+        return null;
+      },
+    }),
+    "localhost:3000",
+  );
 });
