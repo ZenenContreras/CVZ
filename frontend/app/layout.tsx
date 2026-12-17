@@ -23,9 +23,50 @@ const brandSerif = Fraunces({
   weight: ["700"],
 });
 
+const siteName = "Cacharrería y Variedades Zuluaga";
+const siteDescription =
+  "Catálogo mayorista de hogar, belleza y variedades en Valledupar. Arma el pedido y envíalo por WhatsApp.";
+
 export const metadata: Metadata = {
-  title: "Cacharrería y Variedades Zuluaga",
-  description: "Catálogo y pedidos por WhatsApp de Cacharrería y Variedades Zuluaga.",
+  metadataBase: new URL("https://cacharreriazuluaga.com"),
+  title: {
+    default: siteName,
+    template: "%s · C.V.Z.",
+  },
+  description: siteDescription,
+  applicationName: "C.V.Z.",
+  authors: [{ name: "C.V.Z. S.A.S." }],
+  creator: "C.V.Z. S.A.S.",
+  keywords: [
+    "cacharrería",
+    "Valledupar",
+    "mayorista",
+    "hogar",
+    "belleza",
+    "variedades",
+    "WhatsApp",
+    "C.V.Z.",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    url: "/",
+    siteName,
+    title: siteName,
+    description: siteDescription,
+  },
+  twitter: {
+    card: "summary",
+    title: siteName,
+    description: siteDescription,
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
