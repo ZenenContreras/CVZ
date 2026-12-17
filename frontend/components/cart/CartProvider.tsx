@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { storeHost } from "@/lib/admin-path";
 import { formatCOP, orderTotal } from "@/lib/order";
 import { visitorID } from "@/lib/visitor";
 
@@ -199,6 +200,7 @@ export function ShopFrame({ children }: { children: ReactNode }) {
 
 export function CartLink() {
   const { count } = useCart();
+  const onAdminHost = useOnAdminHost();
   const [shown, setShown] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -207,7 +209,7 @@ export function CartLink() {
   const n = shown ? count : 0;
   return (
     <Link
-      href="/pedido"
+      href={onAdminHost ? `https://${storeHost}/pedido` : "/pedido"}
       className="relative shrink-0"
       aria-label={n === 0 ? "Pedido" : n === 1 ? "Pedido, 1 producto" : `Pedido, ${n} productos`}
     >
@@ -227,10 +229,11 @@ export function CartLink() {
 
 function OrderBar() {
   const { count, total } = useCart();
+  const onAdminHost = useOnAdminHost();
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
       <Link
-        href="/pedido"
+        href={onAdminHost ? `https://${storeHost}/pedido` : "/pedido"}
         className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 text-sm"
       >
         <span>{count === 1 ? "1 producto" : `${count} productos`}</span>

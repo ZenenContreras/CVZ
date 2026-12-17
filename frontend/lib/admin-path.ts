@@ -1,6 +1,9 @@
 export const adminHost = "admin.cacharreriazuluaga.com";
+export const storeHost = "cacharreriazuluaga.com";
 
-const storeHosts = new Set(["cacharreriazuluaga.com", "www.cacharreriazuluaga.com"]);
+const storeHosts = new Set([storeHost, `www.${storeHost}`]);
+
+const panelRoots = ["/login", "/productos", "/categorias", "/subcategorias", "/cuentas", "/actividad"];
 
 export function bareHost(host: string) {
   return host.split(":")[0].toLowerCase();
@@ -33,6 +36,12 @@ export function publicAdminPath(host: string, internal: string) {
   return internal;
 }
 
+export function storeHref(host: string, path: string) {
+  const href = path.startsWith("/") ? path : `/${path}`;
+  if (isAdminHost(host)) return `https://${storeHost}${href}`;
+  return href;
+}
+
 export function adminEntry(host: string) {
   if (isAdminHost(host)) return "/";
   if (storeHosts.has(bareHost(host))) return `https://${adminHost}/`;
@@ -43,6 +52,11 @@ function stripAdminPrefix(pathname: string) {
   if (pathname === "/admin") return "/";
   if (pathname.startsWith("/admin/")) return pathname.slice("/admin".length) || "/";
   return pathname;
+}
+
+function isPanelPublicPath(pathname: string) {
+  if (pathname === "/") return true;
+  return panelRoots.some((root) => pathname === root || pathname.startsWith(`${root}/`));
 }
 
 export type AdminProxy =
@@ -59,7 +73,10 @@ export function adminProxy(host: string, pathname: string): AdminProxy {
     // shortcut: /api e /imagenes no son pantallas del panel; reescribirlas las rompe.
     if (pathname === "/imagenes" || pathname.startsWith("/imagenes/")) return { type: "next" };
     if (pathname === "/api" || pathname.startsWith("/api/")) return { type: "next" };
-    return { type: "rewrite", path: pathname === "/" ? "/admin" : `/admin${pathname}` };
+    if (isPanelPublicPath(pathname)) {
+      return { type: "rewrite", path: pathname === "/" ? "/admin" : `/admin${pathname}` };
+    }
+    return { type: "redirect", path: `https://${storeHost}${pathname}` };
   }
   if (storeHosts.has(bareHost(host)) && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
     return { type: "redirect", path: `https://${adminHost}${stripAdminPrefix(pathname)}` };

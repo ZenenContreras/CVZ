@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminHost, adminProxy, isAdminSurface, publicAdminPath, requestHost } from "./admin-path.ts";
+import {
+  adminHost,
+  adminProxy,
+  isAdminSurface,
+  publicAdminPath,
+  requestHost,
+  storeHost,
+  storeHref,
+} from "./admin-path.ts";
 
 test("en local la ruta del admin no cambia", () => {
   assert.equal(publicAdminPath("localhost:3000", "/admin/productos"), "/admin/productos");
@@ -37,6 +45,23 @@ test("el panel es superficie de admin en el subdominio y en /admin", () => {
   assert.equal(isAdminSurface("localhost:3000", "/admin/productos"), true);
   assert.equal(isAdminSurface("localhost:3000", "/"), false);
   assert.equal(isAdminSurface("cacharreriazuluaga.com", "/c/tornillos"), false);
+});
+
+test("en el admin las rutas de la tienda salen al dominio de la tienda", () => {
+  assert.deepEqual(adminProxy(adminHost, "/pedido"), {
+    type: "redirect",
+    path: `https://${storeHost}/pedido`,
+  });
+  assert.deepEqual(adminProxy(adminHost, "/c/tornillos"), {
+    type: "redirect",
+    path: `https://${storeHost}/c/tornillos`,
+  });
+  assert.deepEqual(adminProxy(adminHost, "/productos"), {
+    type: "rewrite",
+    path: "/admin/productos",
+  });
+  assert.equal(storeHref(adminHost, "/"), `https://${storeHost}/`);
+  assert.equal(storeHref("localhost:3000", "/"), "/");
 });
 
 test("detrás de Traefik gana x-forwarded-host", () => {
