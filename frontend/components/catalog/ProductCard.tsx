@@ -9,7 +9,7 @@ export function ProductCard({ product }: { product: Product }) {
       {product.image ? (
         <Link href={`/p/${product.slug}`} className="mb-4 block bg-paper">
           {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-          <img src={product.image} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+          <img src={product.image} alt={product.name} loading="lazy" className="aspect-square w-full object-cover" />
         </Link>
       ) : null}
       <div className="flex flex-1 flex-col gap-2">

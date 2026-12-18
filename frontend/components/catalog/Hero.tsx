@@ -7,6 +7,8 @@ export function Hero() {
         <img
           src="/hero.jpg"
           alt="Cacharrería y Variedades Zuluaga"
+          fetchPriority="high"
+          loading="eager"
           className="h-[26rem] w-full object-cover object-center sm:h-[34rem]"
         />
       </a>
