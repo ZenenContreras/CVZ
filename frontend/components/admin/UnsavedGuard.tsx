@@ -166,11 +166,13 @@ export function DirtySubmit({
   label,
   pending = false,
   disabled = false,
+  reason,
   className = "rounded bg-stone-900 px-4 py-2 text-white disabled:opacity-60",
 }: {
   label: string;
   pending?: boolean;
   disabled?: boolean;
+  reason?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
@@ -212,10 +214,10 @@ export function DirtySubmit({
         {pending ? "Guardando…" : label}
       </button>
       <span
-        className={`text-sm text-stone-500 ${dirty || pending ? "invisible" : ""}`}
-        aria-hidden={dirty || pending}
+        className={`text-sm text-stone-500 ${pending || (!reason && dirty) ? "invisible" : ""}`}
+        aria-hidden={pending || (!reason && dirty)}
       >
-        Haz un cambio para guardar
+        {reason || "Haz un cambio para guardar"}
       </span>
     </span>
   );

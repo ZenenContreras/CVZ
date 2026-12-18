@@ -91,7 +91,7 @@ export function ProductForm({
             <CountedField label="Código" name="code" max={40} defaultValue={product?.code ?? ""} />
           </div>
           <div className="max-lg:order-2">
-            <CountedField label="Nombre" name="name" max={120} required defaultValue={product?.name ?? ""} />
+            <CountedField label="Nombre" name="name" max={120} required upper defaultValue={product?.name ?? ""} />
           </div>
           <div className="max-lg:order-3">
             <CountedField
@@ -99,6 +99,7 @@ export function ProductForm({
               name="description"
               max={4000}
               rows={4}
+              upper
               defaultValue={product?.description ?? ""}
             />
           </div>
@@ -258,7 +259,20 @@ export function ProductForm({
               {state.error}
             </p>
           ) : null}
-          <DirtySubmit label="Guardar" pending={pending} disabled={subID === ""} />
+          <DirtySubmit
+            label="Guardar"
+            pending={pending}
+            disabled={subID === ""}
+            reason={
+              !root
+                ? "Elige una categoría."
+                : subs.length === 0
+                  ? `Crea una subcategoría en ${root.name} antes de meter el producto.`
+                  : subID === ""
+                    ? "Asignale una subcategoría al producto."
+                    : undefined
+            }
+          />
         </div>
       </form>
   );
