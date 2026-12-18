@@ -88,10 +88,10 @@ export function VariantManager({
       <form
         key={createKey}
         action={createAction}
-        className="max-lg:order-2 space-y-4 rounded border border-stone-200 bg-white p-4"
+        className="space-y-4 rounded border border-stone-200 bg-white p-4"
       >
         <input type="hidden" name="product_id" value={productID} />
-        <CountedField label="Variación" name="name" max={40} required />
+        <CountedField label="Variación" name="name" max={40} required upper />
         <div className="space-y-2">
           <span className="text-sm">Foto</span>
           <div className="flex flex-col items-start gap-2">
@@ -151,7 +151,7 @@ export function VariantManager({
           className="rounded bg-stone-900 px-4 py-2 text-sm text-white disabled:opacity-60"
         />
       </form>
-      <div className="max-lg:order-1 space-y-4">
+      <div className="space-y-4">
         {variants.length === 0 ? (
           <p className="text-sm text-stone-600">Todavía no hay variaciones.</p>
         ) : (
@@ -256,6 +256,7 @@ export function VariantManager({
                           name="name"
                           max={40}
                           required
+                          upper
                           defaultValue={variant.name}
                         />
                       </div>

@@ -454,6 +454,9 @@ func (s *Admin) afterProduct(ctx context.Context, old, saved model.Product) {
 		return
 	}
 	del := slugKeys(old.Slug, saved.Slug)
+	if old.ID == 0 || saved.ID == 0 || old.Active != saved.Active || !sameInt64(old.CategoryID, saved.CategoryID) {
+		del = append(del, cache.CategoriesKey)
+	}
 	var incr []string
 	if saved.ID == 0 || listingChanged(old, saved) {
 		incr = s.listvers(ctx, old.CategoryID, saved.CategoryID)

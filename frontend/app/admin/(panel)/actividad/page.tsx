@@ -32,7 +32,11 @@ async function Activity({ searchParams }: { searchParams: Promise<{ page?: strin
                 {row.label ? ` ${row.label}` : ""}
               </span>
               <time className="shrink-0 text-stone-600" dateTime={row.created_at}>
-                {new Date(row.created_at).toLocaleString("es-CO", { dateStyle: "medium", timeStyle: "short" })}
+                {new Date(row.created_at).toLocaleString("es-CO", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                  timeZone: "America/Bogota",
+                })}
               </time>
             </li>
           ))}

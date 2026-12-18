@@ -31,6 +31,24 @@ func TestUpdateProductCommitsBeforeCacheAndRenamesSlug(t *testing.T) {
 	}
 }
 
+func TestHideProductDropsCategoryCache(t *testing.T) {
+	catID := int64(2)
+	old := productRow(catID, "viejo", "antes")
+	old.Active = true
+	var seq []string
+	mem := cache.NewMem()
+	admin := NewAdmin(&renameStore{seq: &seq, old: old, slug: "viejo"}, "", cache.New(seqMem{Mem: mem, seq: &seq}))
+	next := productRow(catID, "", "antes")
+	next.Active = false
+	if _, err := admin.UpdateProduct(context.Background(), next); err != nil {
+		t.Fatal(err)
+	}
+	dels := mem.Dels()
+	if len(dels) != 1 || !hasAll(dels[0], cache.ProductSlugKey("viejo"), cache.CategoriesKey) {
+		t.Fatalf("del %v", dels)
+	}
+}
+
 func TestDescriptionEditSkipsListVersion(t *testing.T) {
 	catID := int64(2)
 	old := productRow(catID, "viejo", "antes")

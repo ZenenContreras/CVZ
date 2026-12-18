@@ -38,9 +38,15 @@ func scanCategory(row scanner) (model.Category, error) {
 
 func (r *Catalog) ListCategories(ctx context.Context) ([]model.Category, error) {
 	rows, err := r.pool.Query(ctx, `
-		SELECT id, parent_id, name, slug, image, position
-		FROM categories
-		ORDER BY position, id
+		SELECT c.id, c.parent_id, c.name, c.slug, c.image, c.position, COALESCE(n.n, 0)
+		FROM categories c
+		LEFT JOIN (
+			SELECT category_id, count(*) AS n
+			FROM products
+			WHERE active
+			GROUP BY category_id
+		) n ON n.category_id = c.id
+		ORDER BY c.position, c.id
 	`)
 	if err != nil {
 		return nil, err
@@ -49,10 +55,11 @@ func (r *Catalog) ListCategories(ctx context.Context) ([]model.Category, error) 
 
 	out := []model.Category{}
 	for rows.Next() {
-		c, err := scanCategory(rows)
-		if err != nil {
+		var c model.Category
+		if err := rows.Scan(&c.ID, &c.ParentID, &c.Name, &c.Slug, &c.Image, &c.Position, &c.ProductCount); err != nil {
 			return nil, err
 		}
+		c.Children = []model.Category{}
 		out = append(out, c)
 	}
 	return out, rows.Err()

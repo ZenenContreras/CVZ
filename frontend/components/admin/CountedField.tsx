@@ -9,6 +9,7 @@ export function CountedField({
   defaultValue = "",
   required = false,
   rows,
+  upper = false,
 }: {
   label: string;
   name: string;
@@ -16,15 +17,17 @@ export function CountedField({
   defaultValue?: string;
   required?: boolean;
   rows?: number;
+  upper?: boolean;
 }) {
-  const [value, setValue] = useState(defaultValue);
+  const [value, setValue] = useState(() => (upper ? defaultValue.toLocaleUpperCase("es-CO") : defaultValue));
   const count = Array.from(value).length;
   const shared = {
     name,
     required,
     maxLength: max,
     value,
-    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValue(event.target.value),
+    onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setValue(upper ? event.target.value.toLocaleUpperCase("es-CO") : event.target.value),
     className: "mt-1 w-full rounded border border-stone-300 px-3 py-2 text-base",
   };
   return (

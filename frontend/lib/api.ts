@@ -5,6 +5,7 @@ export type Category = {
   slug: string;
   image: string;
   children: Category[];
+  product_count: number;
   price_min?: number;
   price_max?: number;
 };
