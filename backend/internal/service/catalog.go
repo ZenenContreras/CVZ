@@ -260,6 +260,7 @@ func toCategory(n *treeNode) model.Category {
 	c.Children = make([]model.Category, len(n.children))
 	for i, child := range n.children {
 		c.Children[i] = toCategory(child)
+		c.ProductCount += c.Children[i].ProductCount
 	}
 	return c
 }

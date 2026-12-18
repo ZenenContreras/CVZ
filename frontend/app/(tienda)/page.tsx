@@ -57,6 +57,9 @@ async function HomeBody({
                   <span className="block aspect-square w-full bg-line" aria-hidden="true" />
                 )}
                 <span className="mt-3 block text-center text-base font-medium">{category.name}</span>
+                <span className="mt-1 block text-center text-sm text-ink/50">
+                  ({category.product_count} {category.product_count === 1 ? "producto" : "productos"})
+                </span>
               </Link>
             </li>
           ))}

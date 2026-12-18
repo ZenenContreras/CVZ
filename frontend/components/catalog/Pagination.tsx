@@ -25,7 +25,7 @@ export function Pagination({
     return search ? `${path}?${search}` : path;
   };
   return (
-    <nav aria-label="Paginación" className="flex w-full items-center justify-between px-4 py-8 text-sm sm:w-auto sm:justify-start sm:gap-6">
+    <nav aria-label="Paginación" className="flex w-full items-center justify-between px-4 py-8 text-sm">
       {page > 1 ? (
         <Link href={href(page - 1)} className="underline underline-offset-4">
           Anterior

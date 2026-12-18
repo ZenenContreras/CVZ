@@ -12,15 +12,16 @@ type StatusError struct {
 func (e *StatusError) Error() string { return e.Msg }
 
 type Category struct {
-	ID       int64      `json:"id"`
-	ParentID *int64     `json:"parent_id,omitempty"`
-	Name     string     `json:"name"`
-	Slug     string     `json:"slug"`
-	Image    string     `json:"image"`
-	Position int        `json:"-"`
-	Children []Category `json:"children"`
-	PriceMin *int64     `json:"price_min,omitempty"`
-	PriceMax *int64     `json:"price_max,omitempty"`
+	ID           int64      `json:"id"`
+	ParentID     *int64     `json:"parent_id,omitempty"`
+	Name         string     `json:"name"`
+	Slug         string     `json:"slug"`
+	Image        string     `json:"image"`
+	Position     int        `json:"-"`
+	Children     []Category `json:"children"`
+	ProductCount int        `json:"product_count"`
+	PriceMin     *int64     `json:"price_min,omitempty"`
+	PriceMax     *int64     `json:"price_max,omitempty"`
 }
 
 type ProductVariant struct {

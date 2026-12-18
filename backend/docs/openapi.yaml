@@ -66,7 +66,7 @@ paths:
       tags: [Catálogo]
       operationId: listCategories
       summary: Árbol de categorías
-      description: Devuelve las categorías raíz con sus hijas anidadas en `children`.
+      description: Devuelve las categorías raíz con sus hijas anidadas en `children` y `product_count` de productos activos en la rama.
       responses:
         "200":
           description: Árbol
@@ -80,11 +80,13 @@ paths:
                 - id: 1
                   name: Belleza
                   slug: belleza
+                  product_count: 12
                   children:
                     - id: 2
                       parent_id: 1
                       name: Tintes
                       slug: tintes
+                      product_count: 12
                       children: []
         "500":
           $ref: "#/components/responses/InternalError"
@@ -1575,6 +1577,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Category"
+        product_count:
+          type: integer
+          description: Productos activos en esta categoría y en sus subcategorías. En GET /api/categories.
         price_min:
           type: integer
           format: int64

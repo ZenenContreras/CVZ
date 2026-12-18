@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	CategoriesKey   = "v1:categories:all"
+	CategoriesKey   = "v2:categories:all"
 	Channel         = "cache:invalidate"
 	missingSentinel = "__missing__"
 
