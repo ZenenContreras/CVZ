@@ -11,8 +11,10 @@ type Box = { top: number; left: number; width: number; height: number };
 export function PersistentGoogleMap() {
   const path = usePathname() ?? "";
   const frame = useRef<HTMLDivElement>(null);
+  const seenPedido = useRef(false);
   const [box, setBox] = useState<Box | null>(null);
   const onPedido = path === "/pedido" || path.startsWith("/pedido/");
+  if (onPedido) seenPedido.current = true;
 
   useEffect(() => {
     if (!onPedido) {
@@ -64,6 +66,8 @@ export function PersistentGoogleMap() {
   }, [onPedido]);
 
   const visible = onPedido && box !== null && box.width > 0 && box.height > 0;
+
+  if (!seenPedido.current) return null;
 
   return (
     <div

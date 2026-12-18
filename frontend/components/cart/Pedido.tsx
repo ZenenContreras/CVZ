@@ -402,12 +402,13 @@ export function Pedido() {
         </div>
       ) : (
         <div className="mt-6 space-y-4">
-          <p className="text-sm">El costo del domicilio se cobra aparte.</p>
+          <p className="text-sm font-bold">El costo del domicilio se cobra aparte.</p>
           <div className="flex flex-wrap items-end gap-3">
             <label className="block min-w-48 flex-1">
               <span className="text-sm">Ciudad</span>
               <select
                 value="Valledupar"
+                onChange={() => {}}
                 className="store-select mt-2 h-11 w-full border border-line bg-paper px-3 text-base"
                 aria-describedby="ciudad-nota"
               >

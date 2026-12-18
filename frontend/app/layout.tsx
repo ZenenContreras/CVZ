@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
-import { adminEntry, isAdminHost, requestHost, storeHref } from "@/lib/admin-path";
+import { isAdminHost, requestHost, storeHref } from "@/lib/admin-path";
 import { Fraunces, Geist } from "next/font/google";
 import { VisitBeacon } from "@/components/VisitBeacon";
 import { CartProvider, ShopFrame } from "@/components/cart/CartProvider";
@@ -77,7 +77,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           fallback={
             <CartProvider>
               <ToastProvider>
-                <Header adminHref="/admin" />
+                <Header />
                 <main>{children}</main>
               </ToastProvider>
             </CartProvider>
@@ -99,7 +99,7 @@ async function Document({ children }: { children: ReactNode }) {
           <CartSync />
           <VisitBeacon />
         </Suspense>
-        <Header adminHref={adminEntry(host)} storeHomeHref={storeHref(host, "/")} />
+        <Header storeHomeHref={storeHref(host, "/")} />
         <ShopSearch />
         <Suspense fallback={<main>{children}</main>}>
           <ShopFrame>
