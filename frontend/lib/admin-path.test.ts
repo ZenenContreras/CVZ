@@ -40,6 +40,22 @@ test("la tienda manda /admin al subdominio", () => {
   });
 });
 
+test("www redirige al dominio sin www", () => {
+  assert.deepEqual(adminProxy("www.cacharreriazuluaga.com", "/"), {
+    type: "redirect",
+    path: `https://${storeHost}/`,
+  });
+  assert.deepEqual(adminProxy("www.cacharreriazuluaga.com", "/c/belleza"), {
+    type: "redirect",
+    path: `https://${storeHost}/c/belleza`,
+  });
+  assert.deepEqual(adminProxy("www.cacharreriazuluaga.com", "/robots.txt"), {
+    type: "redirect",
+    path: `https://${storeHost}/robots.txt`,
+  });
+  assert.deepEqual(adminProxy(storeHost, "/c/belleza"), { type: "next" });
+});
+
 test("el panel es superficie de admin en el subdominio y en /admin", () => {
   assert.equal(isAdminSurface(adminHost, "/productos"), true);
   assert.equal(isAdminSurface("localhost:3000", "/admin/productos"), true);
@@ -56,6 +72,8 @@ test("en el admin las rutas de la tienda salen al dominio de la tienda", () => {
     type: "redirect",
     path: `https://${storeHost}/c/tornillos`,
   });
+  assert.deepEqual(adminProxy(adminHost, "/robots.txt"), { type: "next" });
+  assert.deepEqual(adminProxy(adminHost, "/sitemap.xml"), { type: "next" });
   assert.deepEqual(adminProxy(adminHost, "/productos"), {
     type: "rewrite",
     path: "/admin/productos",

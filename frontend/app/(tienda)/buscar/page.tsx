@@ -1,7 +1,13 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CatalogSection } from "@/components/catalog/CatalogSection";
 import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
 import { getProducts, pageFrom, textFrom } from "@/lib/api";
+
+export const metadata: Metadata = {
+  title: "Buscar",
+  robots: { index: false, follow: true },
+};
 
 export default function SearchPage({
   searchParams,

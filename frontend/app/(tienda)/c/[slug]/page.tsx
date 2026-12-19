@@ -5,6 +5,7 @@ import { PriceFilter } from "@/components/catalog/PriceFilter";
 import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
 import { ToastOnMount } from "@/components/Toast";
 import { getCategory, getProducts, intFrom, pageFrom, textFrom } from "@/lib/api";
+import { categoryMetadata } from "@/lib/seo";
 
 type CategoryParams = {
   params: Promise<{ slug: string }>;
@@ -16,6 +17,10 @@ type CategoryParams = {
     max_price?: string;
   }>;
 };
+
+export async function generateMetadata({ params }: CategoryParams) {
+  return categoryMetadata((await params).slug);
+}
 
 export default function CategoryPage({ params, searchParams }: CategoryParams) {
   return (

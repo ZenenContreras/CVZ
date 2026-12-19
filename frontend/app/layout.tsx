@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
 import { isAdminHost, requestHost, storeHref } from "@/lib/admin-path";
@@ -27,6 +27,10 @@ const siteName = "Cacharrería y Variedades Zuluaga";
 const siteDescription =
   "Catálogo mayorista de hogar, belleza y variedades en Valledupar. Arma el pedido y envíalo por WhatsApp.";
 
+export const viewport: Viewport = {
+  interactiveWidget: "resizes-content",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://cacharreriazuluaga.com"),
   title: {
@@ -47,9 +51,6 @@ export const metadata: Metadata = {
     "WhatsApp",
     "C.V.Z.",
   ],
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "es_CO",

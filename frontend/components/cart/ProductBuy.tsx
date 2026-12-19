@@ -27,10 +27,10 @@ export function ProductBuy({ product, variacion }: { product: Product; variacion
     >
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-        <img src={image} alt="" className="aspect-square w-full object-cover md:max-w-sm" />
+        <img src={image} alt={product.name} className="aspect-square w-full object-cover md:max-w-sm" />
       ) : null}
       <div>
-        <h1 className="text-4xl font-medium tracking-tight">{product.name}</h1>
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{product.name}</h1>
         {product.code || min > 0 ? (
           <p className="mt-3 flex items-baseline justify-between gap-4 text-sm tabular-nums">
             <span>{product.code ? `Código ${product.code}` : null}</span>
