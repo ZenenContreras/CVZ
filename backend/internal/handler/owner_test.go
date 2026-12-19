@@ -55,7 +55,7 @@ func (ownerStub) UpdateProduct(context.Context, model.Product) (model.Product, e
 func (ownerStub) ProductByID(context.Context, int64) (model.Product, error) {
 	return model.Product{}, nil
 }
-func (ownerStub) ListAdminProducts(context.Context, string, int64, string, string, int, int) ([]model.Product, int, error) {
+func (ownerStub) ListAdminProducts(context.Context, string, int64, string, []string, int, int) ([]model.Product, int, error) {
 	return nil, 0, nil
 }
 func (ownerStub) SetProductImage(context.Context, int64, string) error { return nil }

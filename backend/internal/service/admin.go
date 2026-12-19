@@ -27,7 +27,7 @@ type AdminStore interface {
 	InsertProduct(ctx context.Context, p model.Product) (model.Product, error)
 	UpdateProduct(ctx context.Context, p model.Product) (model.Product, error)
 	ProductByID(ctx context.Context, id int64) (model.Product, error)
-	ListAdminProducts(ctx context.Context, mode string, categoryID int64, query, pattern string, limit, offset int) ([]model.Product, int, error)
+	ListAdminProducts(ctx context.Context, mode string, categoryID int64, query string, patterns []string, limit, offset int) ([]model.Product, int, error)
 	SetProductImage(ctx context.Context, id int64, path string) error
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 	InsertVariant(ctx context.Context, productID int64, name string) (model.ProductVariant, error)
@@ -372,7 +372,7 @@ func (s *Admin) Products(ctx context.Context, categoria, rawQuery string, page, 
 	if err != nil {
 		return model.ProductPage{}, err
 	}
-	items, total, err := s.store.ListAdminProducts(ctx, mode, categoryID, query, LikePattern(query), pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListAdminProducts(ctx, mode, categoryID, query, LikePatterns(query), pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}

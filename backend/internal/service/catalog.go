@@ -18,7 +18,7 @@ type CatalogStore interface {
 	CategoryBySlug(ctx context.Context, slug string) (model.Category, error)
 	ChildCategories(ctx context.Context, parentID int64) ([]model.Category, error)
 	PriceBounds(ctx context.Context, categorySlug string) (min, max int64, err error)
-	ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
+	ListProducts(ctx context.Context, categorySlug, query string, patterns []string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error)
 	ProductBySlug(ctx context.Context, slug string) (model.Product, error)
 	VariantsByProductID(ctx context.Context, productID int64) ([]model.ProductVariant, error)
 	ProductsForOrder(ctx context.Context, ids []int64) ([]model.Product, error)
@@ -111,7 +111,7 @@ func bareListing(query string, minPrice, maxPrice *int64) bool {
 }
 
 func (s *Catalog) loadProducts(ctx context.Context, categorySlug, query string, minPrice, maxPrice *int64, page, pageSize int) (model.ProductPage, error) {
-	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePattern(query), minPrice, maxPrice, pageSize, (page-1)*pageSize)
+	items, total, err := s.store.ListProducts(ctx, categorySlug, query, LikePatterns(query), minPrice, maxPrice, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return model.ProductPage{}, err
 	}

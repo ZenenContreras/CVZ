@@ -114,12 +114,19 @@ func (r *Catalog) ChildCategories(ctx context.Context, parentID int64) ([]model.
 	return out, rows.Err()
 }
 
-func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
+func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query string, patterns []string, minPrice, maxPrice *int64, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
 	// shortcut: unaccent+ILIKE recorre la categoría; con decenas de miles, índice trigram sobre unaccent(name) y unaccent(description).
 	const match = `p.active
 		AND ($1 = '' OR p.category_id IN (SELECT id FROM branch))
-		AND ($2 = '' OR lower(p.code) = lower($2) OR unaccent(p.code) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.name) ILIKE unaccent($3) ESCAPE '\' OR unaccent(p.description) ILIKE unaccent($3) ESCAPE '\')
+		AND ($2 = '' OR lower(p.code) = lower($2) OR NOT EXISTS (
+			SELECT 1 FROM unnest($3::text[]) AS token(pattern)
+			WHERE NOT (
+				unaccent(p.code) ILIKE unaccent(token.pattern) ESCAPE '\'
+				OR unaccent(p.name) ILIKE unaccent(token.pattern) ESCAPE '\'
+				OR unaccent(p.description) ILIKE unaccent(token.pattern) ESCAPE '\'
+			)
+		))
 		AND ($4::bigint IS NULL OR p.price >= $4)
 		AND ($5::bigint IS NULL OR p.price <= $5)`
 	var total int
@@ -130,7 +137,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 			SELECT c.id FROM categories c JOIN branch b ON c.parent_id = b.id
 		)
 		SELECT count(*) FROM products p
-		WHERE `+match, categorySlug, query, pattern, minPrice, maxPrice).Scan(&total)
+		WHERE `+match, categorySlug, query, patterns, minPrice, maxPrice).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -156,7 +163,7 @@ func (r *Catalog) ListProducts(ctx context.Context, categorySlug, query, pattern
 		WHERE `+match+`
 		ORDER BY ($2 <> '' AND lower(p.code) = lower($2)) DESC, p.id
 		LIMIT $6 OFFSET $7
-	`, categorySlug, query, pattern, minPrice, maxPrice, limit, offset)
+	`, categorySlug, query, patterns, minPrice, maxPrice, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -337,7 +344,7 @@ func (r *Catalog) ProductByID(ctx context.Context, id int64) (model.Product, err
 	return p, err
 }
 
-func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID int64, query, pattern string, limit, offset int) ([]model.Product, int, error) {
+func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID int64, query string, patterns []string, limit, offset int) ([]model.Product, int, error) {
 	// shortcut: OFFSET pages get slow past tens of thousands of rows in one category; switch to keyset on the last id.
 	where := `
 		WHERE CASE $1
@@ -345,10 +352,16 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 			WHEN 'one' THEN category_id = $2 OR category_id IN (SELECT id FROM categories WHERE parent_id = $2)
 			ELSE true
 		END
-		AND ($3 = '' OR lower(code) = lower($3) OR unaccent(code) ILIKE unaccent($4) ESCAPE '\' OR unaccent(name) ILIKE unaccent($4) ESCAPE '\')
+		AND ($3 = '' OR lower(code) = lower($3) OR NOT EXISTS (
+			SELECT 1 FROM unnest($4::text[]) AS token(pattern)
+			WHERE NOT (
+				unaccent(code) ILIKE unaccent(token.pattern) ESCAPE '\'
+				OR unaccent(name) ILIKE unaccent(token.pattern) ESCAPE '\'
+			)
+		))
 	`
 	var total int
-	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products `+where, mode, categoryID, query, pattern).Scan(&total)
+	err := r.pool.QueryRow(ctx, `SELECT count(*) FROM products `+where, mode, categoryID, query, patterns).Scan(&total)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -359,7 +372,7 @@ func (r *Catalog) ListAdminProducts(ctx context.Context, mode string, categoryID
 	`+where+`
 		ORDER BY ($3 <> '' AND lower(code) = lower($3)) DESC, id DESC
 		LIMIT $5 OFFSET $6
-	`, mode, categoryID, query, pattern, limit, offset)
+	`, mode, categoryID, query, patterns, limit, offset)
 	if err != nil {
 		return nil, 0, err
 	}
