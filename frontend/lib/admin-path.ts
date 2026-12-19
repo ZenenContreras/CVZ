@@ -73,6 +73,7 @@ export function adminProxy(host: string, pathname: string): AdminProxy {
     // shortcut: /api e /imagenes no son pantallas del panel; reescribirlas las rompe.
     if (pathname === "/imagenes" || pathname.startsWith("/imagenes/")) return { type: "next" };
     if (pathname === "/api" || pathname.startsWith("/api/")) return { type: "next" };
+    if (pathname === "/robots.txt" || pathname === "/sitemap.xml") return { type: "next" };
     if (isPanelPublicPath(pathname)) {
       return { type: "rewrite", path: pathname === "/" ? "/admin" : `/admin${pathname}` };
     }
@@ -80,6 +81,9 @@ export function adminProxy(host: string, pathname: string): AdminProxy {
   }
   if (storeHosts.has(bareHost(host)) && (pathname === "/admin" || pathname.startsWith("/admin/"))) {
     return { type: "redirect", path: `https://${adminHost}${stripAdminPrefix(pathname)}` };
+  }
+  if (bareHost(host) === `www.${storeHost}`) {
+    return { type: "redirect", path: `https://${storeHost}${pathname}` };
   }
   return { type: "next" };
 }

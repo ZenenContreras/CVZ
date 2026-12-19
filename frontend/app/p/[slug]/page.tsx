@@ -4,6 +4,11 @@ import { BackButton } from "@/components/catalog/BackButton";
 import { ProductSkeleton } from "@/components/catalog/ProductSkeleton";
 import { ProductBuy } from "@/components/cart/ProductBuy";
 import { getProduct } from "@/lib/api";
+import { productMetadata } from "@/lib/seo";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  return productMetadata((await params).slug);
+}
 
 export default function ProductPage({ params }: { params: Promise<{ slug: string }> }) {
   return (

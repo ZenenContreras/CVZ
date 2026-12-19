@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -5,6 +6,33 @@ import { Hero } from "@/components/catalog/Hero";
 import { ProductGrid } from "@/components/catalog/ProductGrid";
 import { ProductGridSkeleton } from "@/components/catalog/ProductGridSkeleton";
 import { getCategories, getProducts, textFrom, type Category } from "@/lib/api";
+import { SITE_NAME, storeUrl } from "@/lib/seo";
+
+export const metadata: Metadata = {
+  alternates: { canonical: storeUrl("/") },
+};
+
+const storeJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "HardwareStore",
+  name: SITE_NAME,
+  url: storeUrl("/"),
+  telephone: "+57 310 780 0741",
+  address: {
+    "@type": "PostalAddress",
+    streetAddress: "Carrera 7 #18B-23, Galería",
+    addressLocality: "Valledupar",
+    addressRegion: "Cesar",
+    addressCountry: "CO",
+  },
+  openingHoursSpecification: {
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+    opens: "08:00",
+    closes: "16:40",
+  },
+  sameAs: ["https://www.instagram.com/cvz_s.a.s/"],
+};
 
 export default function Home({
   searchParams,
@@ -13,6 +41,7 @@ export default function Home({
 }) {
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(storeJsonLd) }} />
       <Hero />
       <Suspense fallback={<HomeSkeleton />}>
         <HomeBody searchParams={searchParams} />
@@ -52,7 +81,7 @@ async function HomeBody({
               <Link href={`/c/${category.slug}`} className="block">
                 {category.image ? (
                   // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-                  <img src={category.image} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+                  <img src={category.image} alt={category.name} loading="lazy" className="aspect-square w-full object-cover" />
                 ) : (
                   <span className="block aspect-square w-full bg-line" aria-hidden="true" />
                 )}

@@ -27,7 +27,7 @@ export function ProductBuy({ product, variacion }: { product: Product; variacion
     >
       {image ? (
         // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-        <img src={image} alt="" className="aspect-square w-full object-cover md:max-w-sm" />
+        <img src={image} alt={product.name} className="aspect-square w-full object-cover md:max-w-sm" />
       ) : null}
       <div>
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{product.name}</h1>

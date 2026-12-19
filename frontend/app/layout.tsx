@@ -51,9 +51,6 @@ export const metadata: Metadata = {
     "WhatsApp",
     "C.V.Z.",
   ],
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "es_CO",
