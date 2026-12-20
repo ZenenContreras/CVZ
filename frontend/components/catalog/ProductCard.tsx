@@ -40,7 +40,7 @@ export function ProductCard({ product }: { product: Product }) {
               Elegir Opciones
             </Link>
           ) : (
-            <AddButton product={{ ...product, mix: true }} />
+            <AddButton product={product} />
           )}
         </div>
       </div>

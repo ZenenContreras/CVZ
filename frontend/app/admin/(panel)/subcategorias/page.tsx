@@ -3,16 +3,17 @@ import Link from "next/link";
 import { ActionForm } from "@/components/admin/ActionForm";
 import { AdminListSkeleton } from "@/components/admin/AdminSkeleton";
 import { CountedField } from "@/components/admin/CountedField";
+import { SubcategorySearch } from "@/components/admin/SubcategorySearch";
 import { SubmitWhenDirty } from "@/components/admin/SubmitWhenDirty";
 import { UnsavedGuard } from "@/components/admin/UnsavedGuard";
 import { createSubcategory, deleteSubcategory, updateSubcategory } from "@/lib/admin";
 import { adminHref } from "@/lib/admin-session";
-import { getCategories } from "@/lib/api";
+import { getCategories, textFrom } from "@/lib/api";
 
 export default function SubcategoriesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ eliminar?: string }>;
+  searchParams: Promise<{ eliminar?: string; q?: string }>;
 }) {
   return (
     <UnsavedGuard>
@@ -27,12 +28,35 @@ export default function SubcategoriesPage({
           </Suspense>
           <SubmitWhenDirty label="Crear" select={{ name: "parent_id", baseline: "" }} />
         </ActionForm>
+        <Suspense fallback={<SearchSkeleton />}>
+          <SubcategorySearchLoader searchParams={searchParams} />
+        </Suspense>
         <Suspense fallback={<AdminListSkeleton />}>
           <SubcategoryList searchParams={searchParams} />
         </Suspense>
       </section>
     </UnsavedGuard>
   );
+}
+
+function SearchSkeleton() {
+  return (
+    <div className="mb-6 flex flex-wrap items-end gap-3" aria-busy="true" aria-hidden="true">
+      <div className="h-16 min-w-56 flex-1 bg-stone-200" />
+      <div className="h-10 w-20 bg-stone-200" />
+    </div>
+  );
+}
+
+async function SubcategorySearchLoader({
+  searchParams,
+}: {
+  searchParams: Promise<{ eliminar?: string; q?: string }>;
+}) {
+  const query = await searchParams;
+  const q = textFrom(query.q);
+  const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
+  return <SubcategorySearch q={q} eliminar={eliminar} />;
 }
 
 function ParentSelectFallback() {
@@ -76,22 +100,26 @@ async function ParentSelect() {
 async function SubcategoryList({
   searchParams,
 }: {
-  searchParams: Promise<{ eliminar?: string }>;
+  searchParams: Promise<{ eliminar?: string; q?: string }>;
 }) {
   const query = await searchParams;
   const eliminar = typeof query.eliminar === "string" ? query.eliminar : "";
+  const q = textFrom(query.q);
   const roots = await getCategories();
   const base = await adminHref("/admin/subcategorias");
-  const subs = roots.flatMap((root) =>
-    root.children.map((child) => ({
-      ...child,
-      parent_id: root.id,
-      parent_name: root.name,
-    })),
-  );
+  const subs = roots
+    .flatMap((root) =>
+      root.children.map((child) => ({
+        ...child,
+        parent_id: root.id,
+        parent_name: root.name,
+      })),
+    )
+    .sort((a, b) => b.id - a.id)
+    .filter((category) => matches(category.name, q) || matches(category.parent_name, q));
 
   if (subs.length === 0) {
-    return <p>No hay subcategorías.</p>;
+    return <p>{q ? "No hay subcategorías que coincidan." : "No hay subcategorías."}</p>;
   }
 
   return (
@@ -127,11 +155,11 @@ async function SubcategoryList({
               </select>
             </label>
             <SubmitWhenDirty
-                label="Guardar"
-                nameBaseline={category.name}
-                select={{ name: "parent_id", baseline: String(category.parent_id) }}
-                className="h-10 shrink-0 rounded bg-stone-900 px-3 text-sm text-white disabled:opacity-60"
-              />
+              label="Guardar"
+              nameBaseline={category.name}
+              select={{ name: "parent_id", baseline: String(category.parent_id) }}
+              className="h-10 shrink-0 rounded bg-stone-900 px-3 text-sm text-white disabled:opacity-60"
+            />
           </ActionForm>
           {eliminar === String(category.id) ? (
             <ActionForm action={deleteSubcategory} className="flex items-center gap-3 pb-1 text-sm">
@@ -139,13 +167,13 @@ async function SubcategoryList({
               <button type="submit" className="text-red-800 hover:underline">
                 Sí, eliminar
               </button>
-              <Link href={base} className="hover:underline">
+              <Link href={listHref(base, q)} className="hover:underline">
                 Cancelar
               </Link>
             </ActionForm>
           ) : (
             <Link
-              href={`${base}?eliminar=${category.id}`}
+              href={listHref(base, q, category.id)}
               className="pb-1 text-sm text-red-800 hover:underline"
             >
               Eliminar
@@ -155,4 +183,21 @@ async function SubcategoryList({
       ))}
     </ul>
   );
+}
+
+function matches(value: string, q: string) {
+  if (!q) return true;
+  return fold(value).includes(fold(q));
+}
+
+function fold(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function listHref(base: string, q: string, eliminar?: number) {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (eliminar) params.set("eliminar", String(eliminar));
+  const search = params.toString();
+  return search ? `${base}?${search}` : base;
 }
