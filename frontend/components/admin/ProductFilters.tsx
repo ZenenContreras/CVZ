@@ -105,7 +105,7 @@ export function ProductFilters({
           ) : null}
         </span>
       </label>
-      <button type="submit" className="rounded border border-stone-300 px-4 py-2">
+      <button type="submit" className="rounded bg-stone-900 px-4 py-2 text-white">
         Buscar
       </button>
     </form>

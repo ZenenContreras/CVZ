@@ -146,7 +146,7 @@ export function CartProvider({ onAdminHost = false, children }: { onAdminHost?: 
       write(next);
     },
     setQty(id, qty, variantId = 0) {
-      // Min is enforced at WhatsApp, not here: the card can start from 1.
+      // Min is enforced at WhatsApp, not here: mixed variations can start from 1.
       if (!Number.isInteger(qty) || qty < 1) return;
       const prev = parse(readStorage());
       write(

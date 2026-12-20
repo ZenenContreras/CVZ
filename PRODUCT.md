@@ -31,7 +31,7 @@ Inferido: buena parte del tráfico llega desde Instagram, en el teléfono.
 ## Capabilities and Constraints
 
 - Carrito en `localStorage`. No hay registro, login ni pasarela de la tienda.
-- Desde la tarjeta se puede agregar de a 1 aunque el producto tenga mínimo. El pedido agrupa por código: el mínimo y el descuento por tramo suman entre variaciones. WhatsApp no abre si falta el mínimo; el aviso en rojo solo sale cuando falta.
+- Un producto sin variación se agrega con su cantidad mínima desde la tarjeta y desde la ficha. Con variaciones se puede mezclar desde 1. El pedido agrupa por código: el mínimo y el descuento por tramo suman entre variaciones. WhatsApp no abre si falta el mínimo; el aviso en rojo solo sale cuando falta.
 - Elegir una variación en la ficha cambia la foto al instante, sin otra página. La URL con variación es para el enlace directo.
 - El checkout pide recoger en tienda o domicilio. Domicilio exige la dirección. Recoger muestra la dirección del almacén. «Completar compra» abre WhatsApp con el pedido escrito.
 - El costo y la zona de domicilio no están definidos: la tienda los confirma en el chat. No se inventan.

@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 export function CatalogSearch() {
   return (
@@ -23,17 +23,51 @@ export function CatalogSearch() {
 
 function SearchQueryInput() {
   const params = useSearchParams();
-  return <SearchInput q={params.get("q") ?? ""} />;
+  const path = usePathname() || "/";
+  const router = useRouter();
+  const q = params.get("q") ?? "";
+  return (
+    <SearchInput
+      q={q}
+      onClearFilter={() => {
+        const next = new URLSearchParams(params.toString());
+        next.delete("q");
+        next.delete("page");
+        const search = next.toString();
+        router.push(search ? `${path}?${search}` : path);
+      }}
+    />
+  );
 }
 
-function SearchInput({ q }: { q: string }) {
+function SearchInput({ q, onClearFilter }: { q: string; onClearFilter?: () => void }) {
+  const [value, setValue] = useState(q);
+  useEffect(() => {
+    setValue(q);
+  }, [q]);
+
   return (
-    <input
-      name="q"
-      key={q}
-      defaultValue={q}
-      placeholder="Buscar por código o nombre"
-      className="h-11 w-full border border-line bg-paper px-3 text-base"
-    />
+    <span className="relative block">
+      <input
+        name="q"
+        value={value}
+        onChange={(event) => setValue(event.target.value)}
+        placeholder="Buscar por código o nombre"
+        className="h-11 w-full border border-line bg-paper py-0 pr-10 pl-3 text-base"
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Quitar búsqueda"
+          onClick={() => {
+            setValue("");
+            if (q) onClearFilter?.();
+          }}
+          className="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center text-ink/50 hover:text-ink"
+        >
+          ×
+        </button>
+      ) : null}
+    </span>
   );
 }

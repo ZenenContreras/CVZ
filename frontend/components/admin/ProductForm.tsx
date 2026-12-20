@@ -172,6 +172,7 @@ export function ProductForm({
             <input
               name="min_qty"
               type="number"
+              inputMode="numeric"
               min={1}
               step={1}
               required

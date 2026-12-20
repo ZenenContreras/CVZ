@@ -63,7 +63,7 @@ frontend/lib/order.ts                    total, grupos por código, texto del pe
 
 Un producto puede tener filas en `product_variants` (nombre, foto, `available`) y un `variant_label` (p. ej. Color). En la ficha, elegir variación solo cambia foto y opción en el cliente: no hace `router` ni recarga. La ruta `/p/{slug}/{variacion}` sirve para abrir el enlace directo o el del pedido.
 
-`min_qty` y los precios por tramo (`price_6`, `price_12`) viven en el producto. En el pedido, las líneas del mismo `code` suman juntas para el mínimo y para el tramo. La tarjeta agrega desde 1; la ficha, si no hay varias variaciones para mezclar, arranca en el mínimo. Cambiar cantidad en el carrito no fuerza el mínimo: WhatsApp queda bloqueado hasta cumplirlo, con aviso en rojo solo si falta.
+`min_qty` y los precios por tramo (`price_6`, `price_12`) viven en el producto. En el pedido, las líneas del mismo `code` suman juntas para el mínimo y para el tramo. Un producto sin variación agrega el mínimo desde la tarjeta y desde la ficha. Con variaciones se puede mezclar desde 1. Cambiar cantidad en el carrito no fuerza el mínimo: WhatsApp queda bloqueado hasta cumplirlo, con aviso en rojo solo si falta.
 
 El admin (`/admin`) edita categorías, productos y variaciones.
 
