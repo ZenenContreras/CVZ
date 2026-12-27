@@ -17,7 +17,7 @@ export default function SearchPage({
   return (
     <Suspense
       fallback={
-        <section className="mx-auto max-w-6xl pt-10">
+        <section className="mx-auto max-w-6xl pt-10 pb-4">
           <div className="px-4 pb-8">
             <div className="h-10 w-64 bg-line" aria-hidden="true" />
           </div>

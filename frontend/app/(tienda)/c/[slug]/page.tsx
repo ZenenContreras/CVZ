@@ -26,7 +26,7 @@ export default function CategoryPage({ params, searchParams }: CategoryParams) {
   return (
     <Suspense
       fallback={
-        <section className="mx-auto max-w-6xl pt-10">
+        <section className="mx-auto max-w-6xl pt-10 pb-4">
           <div className="mx-4 mb-8 h-10 w-56 bg-line" aria-hidden="true" />
           <ProductGridSkeleton />
         </section>
@@ -51,7 +51,7 @@ async function CategoryShell({ params, searchParams }: CategoryParams) {
   const child = category.children.find((item) => item.slug === sub);
 
   return (
-    <section className="mx-auto max-w-6xl pt-10">
+    <section className="mx-auto max-w-6xl pt-10 pb-4">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4 px-4">
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{category.name}</h1>
         {category.price_min != null && category.price_max != null ? (
