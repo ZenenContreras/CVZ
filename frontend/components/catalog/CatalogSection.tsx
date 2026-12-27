@@ -16,7 +16,7 @@ export function CatalogSection({
   hideTitle?: boolean;
 }) {
   return (
-    <section className={hideTitle ? undefined : "mx-auto max-w-6xl pt-10 pb-4"}>
+    <section className={hideTitle ? undefined : "mx-auto max-w-6xl pt-10 pb-8"}>
       {!hideTitle ? (
         <h1 className="px-4 pb-8 text-3xl font-medium tracking-tight sm:text-4xl">{title}</h1>
       ) : null}
