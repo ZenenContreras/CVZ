@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AddButton } from "@/components/cart/AddButton";
-import type { Product, ProductVariant } from "@/lib/api";
+import { productPhoto, type Product, type ProductVariant } from "@/lib/api";
 import { formatCOP, variantSlug } from "@/lib/order";
 
 export function ProductBuy({ product, variacion }: { product: Product; variacion?: string }) {
@@ -20,15 +20,9 @@ export function ProductBuy({ product, variacion }: { product: Product; variacion
   }, []);
 
   return (
-    <div
-      className={`mt-6 grid gap-8 md:items-start ${
-        image ? "md:grid-cols-[minmax(0,20rem)_1fr] lg:grid-cols-[minmax(0,24rem)_1fr]" : ""
-      }`}
-    >
-      {image ? (
-        // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-        <img src={image} alt={product.name} className="aspect-square w-full object-cover md:max-w-sm" />
-      ) : null}
+    <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,20rem)_1fr] md:items-start lg:grid-cols-[minmax(0,24rem)_1fr]">
+      {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+      <img src={productPhoto(image)} alt={product.name} className="aspect-square w-full object-cover md:max-w-sm" />
       <div>
         <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">{product.name}</h1>
         {product.code || min > 0 ? (

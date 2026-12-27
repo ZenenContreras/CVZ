@@ -27,14 +27,17 @@ export function CategoryRail({ categories }: { categories: Category[] }) {
           })),
         ]}
       />
-      {slug && branch.children.length > 0 && (
+      {slug && branch.rootSlug && branch.children.length > 0 && (
         <Rail
           label="Subcategorías"
-          items={branch.children.map((category) => ({
-            href: `/c/${category.slug}`,
-            name: category.name,
-            current: category.slug === (branch.mark || slug),
-          }))}
+          items={[
+            { href: `/c/${branch.rootSlug}`, name: "Todo", current: slug === branch.rootSlug },
+            ...branch.children.map((category) => ({
+              href: `/c/${category.slug}`,
+              name: category.name,
+              current: category.slug === (branch.mark || slug),
+            })),
+          ]}
         />
       )}
     </div>
