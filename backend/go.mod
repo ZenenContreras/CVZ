@@ -9,6 +9,7 @@ require (
 	github.com/swaggest/swgui v1.8.9
 	golang.org/x/crypto v0.31.0
 	golang.org/x/image v0.23.0
+	golang.org/x/text v0.21.0
 )
 
 require (
@@ -20,5 +21,4 @@ require (
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/vearutop/statigz v1.4.0 // indirect
 	golang.org/x/sync v0.10.0 // indirect
-	golang.org/x/text v0.21.0 // indirect
 )

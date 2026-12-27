@@ -101,10 +101,10 @@ Página de 24, tope 100, con `OFFSET`. Con unos 3000 productos alcanza. Ese `OFF
 
 Lectura pública: L1, después Redis, después una sola consulta si hay varias peticiones a la vez. El admin no se cachea. Búsqueda, marca y rango de precio tampoco: la grilla cacheada es la de inicio o la de una categoría, sin filtros. `GET /api/categories/{slug}` resuelve el slug en Postgres y cachea las hijas por id, así un cambio de slug no deja la lista vieja colgada. Los mínimos y máximos de precio de esa ficha salen siempre de Postgres.
 
-Claves con prefijo `v1:`:
+Claves:
 
-- `v1:categories:all` — L1 5 min, Redis 24 h.
-- `v1:subcategories:cat:{id}` — L1 3 min, Redis 8 h.
+- `v3:categories:all` — L1 5 min, Redis 24 h.
+- `v2:subcategories:cat:{id}` — L1 3 min, Redis 8 h.
 - `v1:product:slug:{slug}` — L1 90 s, Redis 90 min. Un hueco queda 45 s en Redis y no entra al LRU.
 - `v1:products:cat:{id}:v:{ver}:p:{page}:n:{pageSize}` — L1 45 s, Redis 15 min. El id `0` es el inicio.
 - `v1:listver:cat:{id}` — solo Redis. Si no existe, queda en `1`.

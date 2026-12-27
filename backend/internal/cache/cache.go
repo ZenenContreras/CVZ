@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	CategoriesKey   = "v2:categories:all"
+	CategoriesKey   = "v3:categories:all"
 	Channel         = "cache:invalidate"
 	missingSentinel = "__missing__"
 
@@ -54,7 +54,7 @@ func ListOptions() Options {
 }
 
 func SubcategoriesKey(id int64) string {
-	return fmt.Sprintf("v1:subcategories:cat:%d", id)
+	return fmt.Sprintf("v2:subcategories:cat:%d", id)
 }
 
 func ProductSlugKey(slug string) string {

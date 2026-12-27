@@ -9,6 +9,8 @@ import (
 
 	"github.com/ZenenContreras/CVZ/backend/internal/cache"
 	"github.com/ZenenContreras/CVZ/backend/internal/model"
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 )
 
 const maxCartProductIDs = 50
@@ -56,6 +58,7 @@ func (s *Catalog) Category(ctx context.Context, slug string) (model.Category, er
 		if rows == nil {
 			rows = []model.Category{}
 		}
+		sortSubcategories(rows)
 		return rows, nil
 	})
 	if err != nil {
@@ -255,7 +258,7 @@ func sortTree(nodes []*treeNode) {
 }
 
 func toCategory(n *treeNode) model.Category {
-	sortTree(n.children)
+	sortChildNodes(n.children)
 	c := n.cat
 	c.Children = make([]model.Category, len(n.children))
 	for i, child := range n.children {
@@ -263,4 +266,33 @@ func toCategory(n *treeNode) model.Category {
 		c.ProductCount += c.Children[i].ProductCount
 	}
 	return c
+}
+
+func sortChildNodes(nodes []*treeNode) {
+	c := collate.New(language.Spanish, collate.IgnoreCase)
+	sort.Slice(nodes, func(i, j int) bool {
+		return subcategoryLess(c, nodes[i].cat, nodes[j].cat)
+	})
+}
+
+func sortSubcategories(cats []model.Category) {
+	c := collate.New(language.Spanish, collate.IgnoreCase)
+	sort.Slice(cats, func(i, j int) bool {
+		return subcategoryLess(c, cats[i], cats[j])
+	})
+}
+
+func subcategoryLess(c *collate.Collator, a, b model.Category) bool {
+	ao, bo := isOtros(a.Name), isOtros(b.Name)
+	if ao != bo {
+		return !ao
+	}
+	if n := c.CompareString(a.Name, b.Name); n != 0 {
+		return n < 0
+	}
+	return a.ID < b.ID
+}
+
+func isOtros(name string) bool {
+	return strings.EqualFold(strings.TrimSpace(name), "otros")
 }
