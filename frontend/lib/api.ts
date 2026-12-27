@@ -56,6 +56,12 @@ export function pageFrom(value: string | string[] | undefined) {
 
 export { formatCOP } from "./order";
 
+export const NO_PRODUCT_PHOTO = "/producto-sin-fotografia.webp";
+
+export function productPhoto(src?: string) {
+  return src || NO_PRODUCT_PHOTO;
+}
+
 export function getCategories() {
   return getJSON<Category[]>("/api/categories");
 }

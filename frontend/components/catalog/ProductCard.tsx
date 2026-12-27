@@ -1,17 +1,15 @@
 import Link from "next/link";
-import { formatCOP, type Product } from "@/lib/api";
+import { formatCOP, productPhoto, type Product } from "@/lib/api";
 import { AddButton } from "@/components/cart/AddButton";
 
 export function ProductCard({ product }: { product: Product }) {
   const min = product.min_qty > 1 ? product.min_qty : 0;
   return (
     <article className="flex h-full flex-col">
-      {product.image ? (
-        <Link href={`/p/${product.slug}`} className="mb-4 block bg-paper">
-          {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
-          <img src={product.image} alt={product.name} loading="lazy" className="aspect-square w-full object-cover" />
-        </Link>
-      ) : null}
+      <Link href={`/p/${product.slug}`} className="mb-4 block bg-paper">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+        <img src={productPhoto(product.image)} alt={product.name} loading="lazy" className="aspect-square w-full object-cover" />
+      </Link>
       <div className="flex flex-1 flex-col gap-2">
         {product.code || min > 0 ? (
           <p className="flex items-baseline justify-between gap-3 text-sm tabular-nums">

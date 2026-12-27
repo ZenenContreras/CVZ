@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useCart, type CartLine } from "@/components/cart/CartProvider";
+import { productPhoto } from "@/lib/api";
 import { visitorID } from "@/lib/visitor";
 import { BackLink } from "@/components/catalog/BackButton";
 import { useToast } from "@/components/Toast";
@@ -570,10 +571,8 @@ function LineRow({
   return (
     <li className="py-5">
       <div className="flex gap-4">
-        {line.image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- the file is served by the API
-          <img src={line.image} alt={line.name} className="size-16 shrink-0 object-cover" />
-        ) : null}
+        {/* eslint-disable-next-line @next/next/no-img-element -- the file is served by the API */}
+        <img src={productPhoto(line.image)} alt={line.name} className="size-16 shrink-0 object-cover" />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-4">
             <Link href={href} className="font-medium hover:underline">
